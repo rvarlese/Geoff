@@ -1,7 +1,11 @@
 // What is drawn around the run: the pre-flight check, the pause card and the small camera view.
 import { PREFLIGHT, type Session } from '../session';
 import { FLIGHT } from '../game/flight';
-import { drawGame, drawGeoff, wingAngle } from './game';
+import { fallTime } from '../game/game';
+import { bubble } from './art/paint';
+import { drawGeoff } from './art/geoff';
+import { drawStroller } from './art/stroller';
+import { drawGame, wingAngle } from './game';
 
 const W = 1600;
 const H = 900;
@@ -72,28 +76,20 @@ function drawPreflight(canvas: HTMLCanvasElement, s: Session, camera: CameraView
   }
   if (camera.status) words(c, camera.status, 1110, 860, 32);
 
-  const wing = s.arms === null ? -0.1 : wingAngle(s.arms);
+  const wing = s.arms === null ? 0.1 : wingAngle(s.arms);
   const gx = X(FLIGHT.x);
   if (s.phase === 'stand' || s.phase === 'flap') {
     // Geoff climbs off his bollard with each flap
     const y = 0.25 + s.flaps * 0.13;
     c.fillStyle = INK;
     c.fillRect(gx - 34, Y(0.19), 68, Y(0.09) - Y(0.19));
-    drawGeoff(c, gx, Y(y), 5, wing);
+    drawGeoff(c, gx, Y(y), { wing, tank: 5 });
     if (s.phase === 'flap') words(c, `${s.flaps} of ${PREFLIGHT.flaps}`, gx, 260, 70, '#ffc933');
   } else {
-    const hit = s.dropY !== null && s.dropY <= 0.2;
+    const hit = s.dropY !== null && s.dropY <= 0.25;
     // a practice target who cannot be missed
-    c.lineWidth = 5;
-    c.strokeStyle = INK;
-    c.fillStyle = '#ffc933';
-    c.fillRect(gx - 32, Y(0.17), 64, Y(0.09) - Y(0.17));
-    c.strokeRect(gx - 32, Y(0.17), 64, Y(0.09) - Y(0.17));
-    c.fillStyle = hit ? '#ff6b5c' : '#f2b38f';
-    c.beginPath();
-    c.arc(gx, Y(0.18), 34, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
+    const since = s.dropped === null ? 0 : Math.max(0, s.dropped - fallTime(PREFLIGHT.practiceY - 0.15));
+    drawStroller(c, gx, Y(FLIGHT.ground), hit ? s.phaseTime : 0, hit ? since : null);
     if (s.dropY !== null && !hit) {
       c.fillStyle = '#fff';
       c.beginPath();
@@ -101,8 +97,8 @@ function drawPreflight(canvas: HTMLCanvasElement, s: Session, camera: CameraView
       c.fill();
       c.stroke();
     }
-    if (hit) words(c, 'Oi!', gx + 110, Y(0.26), 70);
-    drawGeoff(c, gx, Y(PREFLIGHT.practiceY), s.dropped === null ? 5 : 4, wing);
+    if (hit) bubble(c, gx + 190, Y(0.34), 150, 76, gx + 90, Y(0.27), 'Oi!!', 62);
+    drawGeoff(c, gx, Y(PREFLIGHT.practiceY), { wing, tank: s.dropped === null ? 5 : 4, cocked: s.dropped !== null && s.dropped < 0.45 });
   }
   words(c, 'Enter skips this step', 30, H - 24, 28, '#fff4dc', 'left');
 }

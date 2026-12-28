@@ -2,6 +2,9 @@
 import { FLIGHT } from '../game/flight';
 import { CONE, RULES, TARGETS, type Game } from '../game/game';
 import { DURATION } from '../game/course';
+import { drawGeoff } from './art/geoff';
+import { bubble } from './art/paint';
+import { drawStroller } from './art/stroller';
 
 const W = 1600;
 const H = 900;
@@ -89,6 +92,10 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
         c.lineTo(X(x), y + 36);
         c.closePath();
       });
+    } else if (item.kind === 'stroller') {
+      const hitFor = thing.hitAt === undefined ? null : g.time - thing.hitAt;
+      drawStroller(c, X(x), Y(FLIGHT.ground), g.time + item.at, hitFor);
+      if (hitFor !== null && hitFor < 1.6) bubble(c, X(x) - 120, Y(0.34), 140, 70, X(x) - 45, Y(0.27), 'Oi!!', 60);
     } else {
       const spec = TARGETS[item.kind];
       const skin = '#f2b38f';
@@ -99,8 +106,8 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
         oval(thing.done ? '#ff6b5c' : '#7d9bff', X(x) + 8, Y(0.08), half * 0.7, 20);
         oval(skin, X(x) - half + 20, Y(0.092), 22, 22);
       } else {
-        const bob = item.kind === 'stroller' && !thing.done ? Math.abs(Math.sin(g.time * 7 + item.at)) * 8 : 0;
-        box(item.kind === 'stroller' ? '#ffc933' : '#c78bd6', X(x) - half * 0.8, head + 14 - bob, half * 1.6, Y(FLIGHT.ground) - head - 14 + bob);
+        const bob = 0;
+        box('#c78bd6', X(x) - half * 0.8, head + 14 - bob, half * 1.6, Y(FLIGHT.ground) - head - 14 + bob);
         oval(thing.done ? '#ff6b5c' : skin, X(x), head - bob, 30, 30);
         if (item.kind === 'icecream' && !thing.done) {
           const cx = X(x + CONE.dx);
@@ -120,6 +127,8 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
     const x = X(g.screenX(e.world));
     const age = g.time - e.born;
     if (e.kind === 'splat') {
+      // the stroller wears his own
+      if (e.on === 'stroller') continue;
       for (const [dx, dy, r] of [[0, 0, 24], [-26, 3, 11], [27, 1, 13], [8, -16, 9]]) oval('#fff', x + dx, Y(e.y) + dy, r, r * 0.55, 3);
     } else if (e.kind === 'feathers') {
       for (let i = 0; i < 9; i++) {
@@ -147,9 +156,15 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
 
   const flapping = g.flight.vy > 0.1;
   // the player's own arms when we can see them, otherwise a wing that follows the flight
+  // a dive holds the wings up and back
   const wing =
-    g.state !== 'flying' ? 0.9 : arms !== null ? wingAngle(arms) : flapping ? Math.sin(g.time * 22) * 0.9 : g.flight.sinking ? 1.1 : -0.1;
-  drawGeoff(c, X(FLIGHT.x), Y(g.flight.y), g.tank, wing, {
+    g.state !== 'flying' ? 0.9 : arms !== null ? wingAngle(arms) : flapping ? Math.sin(g.time * 22) * 0.9 : g.flight.sinking ? 1.1 : 0.1;
+  // near the ceiling, ease him down so that the screen edge does not cut him off
+  const drawnY = g.flight.y < 0.82 ? g.flight.y : 0.82 + (g.flight.y - 0.82) * 0.3;
+  drawGeoff(c, X(FLIGHT.x), Y(drawnY), {
+    wing,
+    tank: g.tank,
+    cocked: g.time - g.pooedAt < 0.45,
     tilt: g.wobbling ? Math.sin(g.time * 40) * 0.35 : 0,
     faded: g.time < g.immuneUntil && !g.autopilot && Math.floor(g.time * 12) % 2 === 1,
   });
@@ -157,7 +172,7 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
   for (const e of g.effects) {
     if (e.kind !== 'caption' && e.kind !== 'shout') continue;
     const x = e.kind === 'shout' ? FLIGHT.x + 0.05 : g.screenX(e.world);
-    words(e.text!, X(x) + 20, Y(e.y) - (g.time - e.born) * 50, 44);
+    words(e.on === 'stroller' ? e.text!.slice(e.text!.lastIndexOf('+')) : e.text!, X(x) + (e.on === 'stroller' ? 120 : 20), Y(e.y) - (g.time - e.born) * 50, 44);
   }
 
   // on-screen information
@@ -169,49 +184,5 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
   box('#ffc933', W / 2 - 200, 82, Math.max(1, 400 * Math.min(1, g.time / DURATION)), 12);
 }
 
-/** wing angle from wrist height: arms down droops it, arms up raises it */
-export const wingAngle = (wrist: number) => Math.max(-1.1, Math.min(1.2, -wrist));
-
-/** Geoff: his belly grows with the tank. */
-export function drawGeoff(
-  c: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  tank: number,
-  wing: number,
-  { tilt = 0, faded = false } = {},
-) {
-  const shape = (colour: string, path: () => void, line = 6) => {
-    c.beginPath();
-    path();
-    c.fillStyle = colour;
-    c.fill();
-    c.lineWidth = line;
-    c.strokeStyle = INK;
-    c.stroke();
-  };
-  const oval = (colour: string, ox: number, oy: number, rx: number, ry: number, line = 6) =>
-    shape(colour, () => c.ellipse(ox, oy, rx, ry, 0, 0, Math.PI * 2), line);
-  const belly = 30 + tank * 4;
-  c.save();
-  c.translate(x, y);
-  c.rotate(tilt);
-  if (faded) c.globalAlpha = 0.45;
-  oval('#fff', 0, 0, 58, belly);
-  oval('#fff', 50, -belly * 0.75, 27, 25);
-  shape(
-    '#ffc933',
-    () => {
-      c.moveTo(72, -belly * 0.75 - 8);
-      c.lineTo(112, -belly * 0.75 + 4);
-      c.lineTo(72, -belly * 0.75 + 10);
-      c.closePath();
-    },
-    4,
-  );
-  oval(INK, 56, -belly * 0.75 - 5, 5, 4, 0.1);
-  c.translate(-8, -4);
-  c.rotate(wing);
-  oval('#c9d3e0', -30, 0, 52, 17);
-  c.restore();
-}
+/** Wing elevation from wrist height, so that arms up is wings up. */
+export const wingAngle = (wrist: number) => Math.max(-1.1, Math.min(1.1, wrist));

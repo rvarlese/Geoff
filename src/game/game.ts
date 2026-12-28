@@ -49,6 +49,7 @@ export interface Thing {
   item: Item;
   /** target hit, or chips eaten */
   done: boolean;
+  hitAt?: number;
 }
 
 export interface Drop {
@@ -67,6 +68,8 @@ export interface Effect {
   world: number;
   y: number;
   text?: string;
+  /** the kind of person it happened to */
+  on?: TargetKind;
 }
 
 export class Game {
@@ -82,6 +85,7 @@ export class Game {
   streak = 0;
   bestStreak = 0;
   bonks = 0;
+  pooedAt = -Infinity;
   wobbleUntil = 0;
   immuneUntil = 0;
   /** the player is out of sight: hold Geoff level and let nothing hit him */
@@ -141,6 +145,7 @@ export class Game {
       return;
     }
     this.tank--;
+    this.pooedAt = this.time;
     const y = this.flight.y;
     const multiplier = y >= RULES.high ? 3 : y >= RULES.middle ? 2 : 1;
     this.drops.push({ y, vy: 0, landAt: this.time + fallTime(y), multiplier });
@@ -182,8 +187,8 @@ export class Game {
     if (this.autopilot) this.immuneUntil = Math.max(this.immuneUntil, this.time + 0.5);
   }
 
-  private effect(kind: Effect['kind'], world: number, y: number, text?: string) {
-    this.effects.push({ kind, born: this.time, world, y, text });
+  private effect(kind: Effect['kind'], world: number, y: number, text?: string, on?: TargetKind) {
+    this.effects.push({ kind, born: this.time, world, y, text, on });
   }
 
   /** The person a poo at screen x would hit, judged where they will be when it lands. */
@@ -207,6 +212,8 @@ export class Game {
       const found = this.victim(FLIGHT.x, drop.landAt);
       if (found && drop.y <= found.spec.height) {
         found.thing.done = true;
+        found.thing.hitAt = this.time;
+        const who = (found.thing.item as { kind: TargetKind }).kind;
         this.hits++;
         this.streak++;
         this.bestStreak = Math.max(this.bestStreak, this.streak);
@@ -215,8 +222,8 @@ export class Game {
         const points = Math.round(base * drop.multiplier * combo);
         this.score += points;
         const world = this.distance;
-        this.effect('splat', world, found.spec.height);
-        this.effect('caption', world, found.spec.height + 0.07, `${found.cone ? 'Not the flake!' : found.spec.says}  +${points}`);
+        this.effect('splat', world, found.spec.height, undefined, who);
+        this.effect('caption', world, found.spec.height + 0.07, `${found.cone ? 'Not the flake!' : found.spec.says}  +${points}`, who);
         return false;
       }
       if (drop.y > FLIGHT.ground) return true;

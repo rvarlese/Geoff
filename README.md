@@ -4,7 +4,8 @@ A webcam-controlled game projected on a wall. See [PLAN.md](PLAN.md).
 
 **Now at M3:** the whole game in plain shapes, played with your body or the keyboard. Needs tuning on a real wall.
 
-The look is approved: `art/still-frame.png` is the reference for the M4 artwork.
+The look is approved: `art/still-frame.png` is the reference for the M4 artwork. M4 has started: Geoff and
+the strolling man are drawn (`src/render/art/`); everything else is still plain shapes.
 
 ## Run it
 

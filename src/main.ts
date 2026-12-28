@@ -1,3 +1,5 @@
+import '@fontsource/caveat-brush';
+import '@fontsource/luckiest-guy';
 import { Flight, STEP } from './game/flight';
 import { Detector } from './gestures/detector';
 import { count, judge, type Count } from './gestures/replay';
@@ -230,6 +232,8 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
+// the canvas cannot use a font until it has been asked for
+void document.fonts.load("40px 'Caveat Brush'");
 setupMeters();
 show('start');
 requestAnimationFrame(frame);
