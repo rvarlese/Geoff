@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Geoff the Seagull</title>
+  <link rel="stylesheet" href="/src/render/style.css">
+</head>
+<body>
+  <main id="start">
+    <h1>Geoff the Seagull</h1>
+    <p>Press <kbd>Enter</kbd> to start the camera</p>
+    <p class="small">M0: tracking test. No game yet.</p>
+  </main>
+
+  <main id="live" hidden>
+    <div id="view">
+      <canvas id="preview"></canvas>
+      <div id="rec" hidden>
+        <div id="rec-title"></div>
+        <div id="rec-count"></div>
+      </div>
+    </div>
+
+    <aside id="panel">
+      <div id="state"></div>
+      <div id="fps">– fps</div>
+      <dl>
+        <dt>Model</dt><dd id="model">–</dd>
+        <dt>Camera</dt><dd id="camera">–</dd>
+      </dl>
+      <div class="feet"><span id="foot-l">Left foot ✗</span><span id="foot-r">Right foot ✗</span></div>
+      <div id="warnings"></div>
+
+      <h2>Flap: wrist height <b id="wrist-value">–</b></h2>
+      <div class="meter"><i id="wrist-band"></i><i id="wrist-mark" class="mark"></i></div>
+      <p class="small">Middle is shoulder height. Shaded is the glide band. A flap will need a drop of 0.4.</p>
+
+      <h2>Leg lift: <span id="leg-source">ankles</span> <b id="leg-value">–</b></h2>
+      <div class="meter"><i id="leg-fill"></i><i id="leg-rearm" class="line dim"></i><i id="leg-trigger" class="line"></i></div>
+      <p class="small">Solid line triggers. Faint line re-arms.</p>
+
+      <h2>Recording</h2>
+      <div id="take"></div>
+      <p class="small"><kbd>1</kbd>–<kbd>7</kbd> pick · <kbd>C</kbd> adult / child · <kbd>R</kbd> record / stop</p>
+
+      <p class="small keys"><kbd>Q</kbd> model · <kbd>A</kbd> 16:9 / 4:3 · <kbd>D</kbd> hide panel · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> back</p>
+    </aside>
+  </main>
+
+  <video id="video" playsinline muted></video>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

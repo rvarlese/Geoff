@@ -1,0 +1,35 @@
+# Geoff the Seagull
+
+A webcam-controlled game projected on a wall. See [PLAN.md](PLAN.md).
+
+**Now at M0:** camera, pose tracking, tracking panel and recorder. No game yet.
+
+## Run it
+
+Needs [Node.js](https://nodejs.org) 22 or newer, and Chrome.
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5173 in Chrome, press Enter and allow the camera. The first run downloads the pose model, so it needs internet.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| Enter / Esc | Start camera / back to start screen |
+| D / F / Q | Tracking panel / fullscreen / change model |
+| A | Ask the camera for 16:9 or 4:3 |
+| 1–7 | Pick which recording (PLAN.md section 6) |
+| C | Recording an adult or a child |
+| R | Record (5s countdown, stops by itself) / stop early |
+
+Recordings download as `.jsonl` files. Keep them in `recordings/`, which git ignores.
+
+## Tests
+
+```bash
+npm test
+```
