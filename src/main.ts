@@ -1,9 +1,11 @@
 import { Flight, STEP } from './game/flight';
+import { Game } from './game/game';
 import { Detector } from './gestures/detector';
 import { count, judge, type Count } from './gestures/replay';
 import { signals } from './gestures/signals';
 import type { InputEvent } from './input';
 import { drawFlight } from './render/flight';
+import { drawGame } from './render/game';
 import { setupMeters, updatePanel } from './render/panel';
 import { drawPreview } from './render/preview';
 import { download, Recorder, TAKES, type Who } from './tracking/recorder';
@@ -17,6 +19,12 @@ let take = 0;
 let who: Who = 'adult';
 
 const flightCanvas = $<HTMLCanvasElement>('flight');
+
+type Screen = 'start' | 'game' | 'end' | 'tracking';
+let screen: Screen = 'start';
+let game = new Game();
+/** camera lag, adjusted with [ and ]; only the body controls have any (connected in M3) */
+let cameraLag = 150;
 
 let flight = new Flight();
 let detector = new Detector(16 / 9);
@@ -51,16 +59,32 @@ const tracker = new Tracker(video, (frame) => {
   drawPreview(canvas, video, frame.landmarks);
 });
 
-function showStart(show: boolean) {
-  $('start').hidden = !show;
-  $('live').hidden = show;
+function show(next: Screen) {
+  screen = next;
+  $('start').hidden = next !== 'start';
+  $('game').hidden = next !== 'game' && next !== 'end';
+  $('end').hidden = next !== 'end';
+  $('live').hidden = next !== 'tracking';
 }
 
-function startCamera() {
+function play() {
+  game = new Game();
+  show('game');
+}
+
+function showEnd() {
+  $('end-score').textContent = String(game.score);
+  $('end-hits').textContent = String(game.hits);
+  $('end-combo').textContent = String(game.bestStreak);
+  $('end-rank').textContent = game.rank;
+  show('end');
+}
+
+function startTracking() {
   flight = new Flight();
   detector = new Detector(aspect);
   totals = { flaps: 0, poos: 0 };
-  showStart(false);
+  show('tracking');
   void tracker.start();
 }
 
@@ -68,7 +92,7 @@ function back() {
   recorder.stop();
   tracker.stop();
   canvas.getContext('2d')!.clearRect(0, 0, canvas.width, canvas.height);
-  showStart(true);
+  show('start');
 }
 
 function toggleRecording() {
@@ -79,37 +103,51 @@ function toggleRecording() {
   recorder.arm({ take: TAKES[take], who, model: tracker.model!, ...tracker.size }, performance.now());
 }
 
+/** The keyboard drives whichever of the two is on screen. */
+function key(e: InputEvent) {
+  if (screen === 'game') game.apply(e);
+  else if (screen === 'tracking') send(e);
+}
+
 addEventListener('keyup', (e) => {
-  if (e.code === 'ArrowDown') send({ type: 'sink', on: false });
+  if (e.code === 'ArrowDown') key({ type: 'sink', on: false });
 });
 
 addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-  const digit = Number(e.key);
-  if (digit >= 1 && digit <= TAKES.length && recorder.state === 'idle') take = digit - 1;
   switch (e.code) {
     case 'ArrowUp':
-      send({ type: 'flap', strength: 1 });
-      break;
+      return key({ type: 'flap', strength: 1 });
     case 'ArrowDown':
-      send({ type: 'sink', on: true });
-      break;
+      return key({ type: 'sink', on: true });
     case 'Space':
-      send({ type: 'poo' });
-      break;
-    case 'KeyV':
-      $('view').classList.toggle('camera-big');
-      break;
-    case 'Enter':
-      if (!$('start').hidden || tracker.state === 'error') startCamera();
-      break;
+      return key({ type: 'poo' });
     case 'Escape':
-      back();
-      break;
+      return back();
     case 'KeyF':
       if (document.fullscreenElement) void document.exitFullscreen();
       else void document.documentElement.requestFullscreen();
+      return;
+    case 'Enter':
+      if (screen === 'start' || screen === 'end') play();
+      else if (screen === 'tracking' && tracker.state === 'error') startTracking();
+      return;
+    case 'KeyT':
+      if (screen === 'start') startTracking();
+      return;
+    case 'BracketLeft':
+    case 'BracketRight':
+      cameraLag = Math.max(0, cameraLag + (e.code === 'BracketLeft' ? -10 : 10));
+      $('lag').textContent = `Camera lag ${cameraLag} ms`;
+      return;
+  }
+  if (screen !== 'tracking') return;
+  const digit = Number(e.key);
+  if (digit >= 1 && digit <= TAKES.length && recorder.state === 'idle') take = digit - 1;
+  switch (e.code) {
+    case 'KeyV':
+      $('view').classList.toggle('camera-big');
       break;
     case 'KeyD':
       $('panel').hidden = !$('panel').hidden;
@@ -137,7 +175,11 @@ function frame(now: number) {
   owed = Math.min(0.25, owed + (now - last) / 1000);
   last = now;
   recorder.tick(now);
-  if (!$('live').hidden) {
+  if (screen === 'game' || screen === 'end') {
+    for (; owed >= STEP; owed -= STEP) game.step();
+    drawGame($<HTMLCanvasElement>('stage'), game);
+    if (screen === 'game' && game.state === 'done') showEnd();
+  } else if (screen === 'tracking') {
     for (; owed >= STEP; owed -= STEP) flight.step();
     drawFlight(flightCanvas, flight);
     $('totals').textContent = `${totals.flaps} flaps · ${totals.poos} poos · ${flight.sinking ? 'sinking' : 'gliding'}`;
@@ -157,5 +199,5 @@ function frame(now: number) {
 }
 
 setupMeters();
-showStart(true);
+show('start');
 requestAnimationFrame(frame);

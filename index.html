@@ -9,8 +9,21 @@
 <body>
   <main id="start">
     <h1>Geoff the Seagull</h1>
-    <p>Press <kbd>Enter</kbd> to start the camera</p>
-    <p class="small">M1: flying test. No game yet.</p>
+    <p>Press <kbd>Enter</kbd> to play</p>
+    <p class="small"><kbd>↑</kbd> flap · <kbd>↓</kbd> hold to sink · <kbd>Space</kbd> poo · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> back</p>
+    <p class="small">M2: keyboard only. <kbd>T</kbd> opens the camera tracking test.</p>
+  </main>
+
+  <main id="game" hidden>
+    <canvas id="stage"></canvas>
+    <div id="lag"></div>
+    <section id="end" hidden>
+      <h2>Wish you weren't here</h2>
+      <p id="end-score"></p>
+      <p><span id="end-hits"></span> people hit · best run <span id="end-combo"></span></p>
+      <p id="end-rank"></p>
+      <p class="small"><kbd>Enter</kbd> again · <kbd>Esc</kbd> back</p>
+    </section>
   </main>
 
   <main id="live" hidden>

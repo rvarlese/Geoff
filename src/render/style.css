@@ -42,3 +42,14 @@ h2 b { float: right; font-size: 20px; }
 #rec { z-index: 2; position: absolute; left: 0; right: 0; top: 0; text-align: center; padding: 2vh; background: rgba(20, 16, 31, .75); font-size: 5vh; font-weight: 800; }
 #rec.on { color: #ff6b5c; }
 #rec-count { font-size: 14vh; line-height: 1; }
+
+#game { position: relative; height: 100%; }
+#stage { width: 100%; height: 100%; object-fit: contain; display: block; }
+#lag { position: absolute; left: 12px; bottom: 8px; font-size: 13px; opacity: .8; }
+#end { position: absolute; left: 66%; top: 50%; transform: translate(-50%, -50%) rotate(-2deg); width: min(56vw, 900px);
+  background: #fff4dc; color: #14101f; border: 1vh solid #14101f; border-radius: 2vh; padding: 3vh; text-align: center; font-size: 3.5vh; font-weight: 700; }
+#end h2 { font-size: 7vh; margin: 0; }
+#end p { margin: 1.5vh 0; }
+#end-score { font-size: 14vh; font-weight: 900; line-height: 1; }
+#end-rank { font-size: 5vh; color: #c2402f; font-weight: 900; }
+#end kbd { background: rgba(20, 16, 31, .12); }

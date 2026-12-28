@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import type { Item } from '../src/game/course';
+import { STEP } from '../src/game/flight';
+import { distanceAt, fallTime, Game, RULES } from '../src/game/game';
+
+const run = (g: Game, seconds: number) => { for (let i = 0; i < seconds / STEP; i++) g.step(); };
+/** hold Geoff still at a height */
+const hover = (g: Game, y: number, until: number) => {
+  while (g.time < until) { g.flight.y = y; g.flight.vy = 0; g.step(); }
+};
+const sunbather: Item = { type: 'target', at: 5, kind: 'sunbather' };
+
+/** Poo so that it lands as the thing due at `at` passes under Geoff. */
+function bomb(g: Game, at: number, y: number) {
+  hover(g, y, at - fallTime(y));
+  g.apply({ type: 'poo' });
+  run(g, 1.5);
+}
+
+describe('Game', () => {
+  it('scores by height', () => {
+    for (const [y, points] of [[0.3, 50], [0.55, 100], [0.8, 150]]) {
+      const g = new Game([sunbather]);
+      bomb(g, 5, y);
+      expect(g.score).toBe(points);
+    }
+  });
+
+  it('adds 10% for each hit in a row, and a miss resets it', () => {
+    const g = new Game([sunbather, { ...sunbather, at: 8 }, { ...sunbather, at: 14 }]);
+    bomb(g, 5, 0.3);
+    bomb(g, 8, 0.3);
+    expect(g.score).toBe(50 + 55);
+    bomb(g, 11, 0.3);
+    expect(g.streak).toBe(0);
+    bomb(g, 14, 0.3);
+    expect(g.score).toBe(50 + 55 + 50);
+  });
+
+  it('lands where the marker was when the leg lifted, despite camera lag', () => {
+    const g = new Game([]);
+    g.lag = 0.15;
+    hover(g, 0.6, 3);
+    const marked = g.distance + g.aim().x - 0.25;
+    hover(g, 0.6, 3.15);
+    g.apply({ type: 'poo' });
+    run(g, 1.5);
+    const splat = g.effects.find((e) => e.kind === 'splat')!;
+    expect(splat.world).toBeCloseTo(marked, 2);
+    expect(distanceAt(3.15 + fallTime(0.6))).toBeCloseTo(splat.world, 2);
+  });
+
+  it('runs out after five, parps, and refills from chips', () => {
+    const g = new Game([{ type: 'chips', at: 4 }]);
+    for (let i = 0; i < 6; i++) g.apply({ type: 'poo' });
+    expect(g.tank).toBe(0);
+    expect(g.effects.some((e) => e.text === '*parp*')).toBe(true);
+    hover(g, RULES.chipY, 4.5);
+    expect(g.tank).toBe(2);
+  });
+
+  it('bonks on a lamppost once, takes control briefly and never ends the run', () => {
+    const g = new Game([{ type: 'lamppost', at: 3, top: 0.5 }]);
+    g.streak = 3;
+    while (g.bonks === 0) { g.flight.y = 0.3; g.flight.vy = 0; g.step(); }
+    g.apply({ type: 'flap', strength: 1 });
+    expect(g.flight.vy).toBe(0);
+    expect(g.streak).toBe(0);
+    hover(g, 0.3, 4);
+    expect(g.bonks).toBe(1);
+    expect(g.state).toBe('flying');
+  });
+
+  it('can be flown without a bonk, eating chips, and ends on the chip shop', () => {
+    const g = new Game();
+    let nextFlap = 0;
+    while (g.state !== 'done') {
+      // aim for the next thing: over lampposts, low for chips, otherwise the middle
+      const next = g.things.find((t) => t.item.type !== 'target' && !t.done && g.itemX(t.item) > 0.2);
+      const item = next?.item;
+      const near = item && g.itemX(item) < 0.25 + 0.3;
+      const want = near && item.type === 'lamppost' ? item.top + 0.1 : near && item.type === 'chips' ? 0.24 : 0.5;
+      g.apply({ type: 'sink', on: g.flight.y > want + 0.08 });
+      if (g.flight.y < want && g.time >= nextFlap) {
+        g.apply({ type: 'flap', strength: 1 });
+        nextFlap = g.time + 0.35;
+      }
+      g.step();
+    }
+    expect(g.bonks).toBe(0);
+    expect(g.things.filter((t) => t.item.type === 'chips' && !t.done)).toEqual([]);
+    expect(g.flight.y).toBeCloseTo(RULES.roof);
+    expect(g.time).toBeLessThan(64);
+  });
+});

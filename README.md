@@ -2,7 +2,7 @@
 
 A webcam-controlled game projected on a wall. See [PLAN.md](PLAN.md).
 
-**Now at M1:** body controls, shown with a test dot that flies and drops dots. No game yet.
+**Now at M2:** the whole game in plain shapes, on the keyboard. Body controls join it in M3.
 
 ## Run it
 
@@ -13,13 +13,15 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 in Chrome, press Enter and allow the camera. The first run downloads the pose model, so it needs internet.
+Open http://localhost:5173 in Chrome. press Enter and allow the camera. The first run downloads the pose model, so it needs internet.
 
 ## Keys
 
 | Key | Action |
 |---|---|
-| Enter / Esc | Start camera / back to start screen |
+| Enter / Esc | Play / back to start screen |
+| T | Camera tracking test (from the start screen) |
+| `[` / `]` | Adjust camera lag (used once the body controls join) |
 | Up / Down / Space | Flap / sink (hold) / poo |
 | V | Swap the flying test and the camera |
 | D / F / Q | Tracking panel / fullscreen / change model |
@@ -37,4 +39,5 @@ npm test
 ```
 
 Put recordings in `recordings/` and the tests also play each one back through the detector and print
-its counts. Thresholds are in `src/gestures/signals.ts`.
+its counts. Thresholds are in `src/gestures/signals.ts`. The course is in `src/game/course.ts` and the
+rules are at the top of `src/game/game.ts`.
