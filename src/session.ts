@@ -161,7 +161,8 @@ export class Session {
   }
 
   private watch(dt: number) {
-    if (!this.body || (this.phase !== 'flying' && this.phase !== 'go')) return;
+    // once the run is over, the player is free to wander off
+    if (!this.body || this.game.state === 'done' || (this.phase !== 'flying' && this.phase !== 'go')) return;
     const found = this.unseen < LOST.autopilot;
     this.unseen += dt;
     this.game.autopilot = this.unseen >= LOST.autopilot;

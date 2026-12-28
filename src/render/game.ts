@@ -1,11 +1,11 @@
 // The postcard, in motion (see art/still-frame.png).
 import { DURATION } from '../game/course';
 import { FLIGHT } from '../game/flight';
-import { RULES, TARGETS, type Game } from '../game/game';
+import { RULES, TARGETS, brollyIsDown, type Game } from '../game/game';
 import { drawGeoff } from './art/geoff';
 import { YELLOW, bubble, line, oval, shape, words } from './art/paint';
 import { drawIceCreamLady, drawSunbather } from './art/people';
-import { drawBunting, drawChips, drawDrop, drawFeather, drawLamppost, drawMarker, drawPoo, drawSplat } from './art/props';
+import { drawBunting, drawChips, drawDrop, drawFeather, drawLamppost, drawMarker, drawPodium, drawPoo, drawSplat } from './art/props';
 import { drawSausage, drawStroller } from './art/stroller';
 import { H, W, drawChipShop, drawPaper, drawTown } from './art/town';
 
@@ -19,6 +19,8 @@ const REPLIES = {
   icecream: { say: 'My best hat!', w: 260, at: [200, -330], tip: [70, -215], size: 46 },
   muncher: { say: 'Oi!!', w: 140, at: [-120, -270], tip: [-45, -200], size: 60 },
   sausage: { say: 'Blimey!', w: 190, at: [160, -270], tip: [45, -200], size: 52 },
+  umbrella: { say: 'How very dare you!', w: 340, at: [220, -270], tip: [45, -200], size: 44 },
+  mayor: { say: 'Outrageous!', w: 270, at: [210, -330], tip: [60, -255], size: 52 },
 };
 
 /** @param arms the player's wrist height, so that Geoff's wings copy them */
@@ -57,7 +59,20 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
       if (item.kind === 'stroller') drawStroller(c, X(x), ground, time, hitFor);
       else if (item.kind === 'muncher') drawStroller(c, X(x), ground, time, hitFor, { splat, holds: holds ? 'chips' : null });
       else if (item.kind === 'sausage')
-        drawStroller(c, X(x), ground, hitFor === null ? 0 : time, hitFor, { splat, holds: holds ? 'sausage' : null, cap: true });
+        drawStroller(c, X(x), ground, hitFor === null ? 0 : time, hitFor, { splat, holds: holds ? 'sausage' : null, hat: 'cap', shirt: '#3f6f9a' });
+      else if (item.kind === 'umbrella') {
+        const down = hitAt !== undefined || brollyIsDown(item, g.time);
+        drawStroller(c, X(x), ground, hitFor === null ? 0 : time, hitFor, { splat, hat: 'bowler', shirt: '#6a5a8a', brolly: down ? 'down' : 'up' });
+        if (thing.blockedAt !== undefined && g.time - thing.blockedAt < 1.4) {
+          drawSplat(c, X(x) - 8, ground - 318);
+          bubbles.push(() => bubble(c, X(x) + 200, ground - 240, 260, 70, X(x) + 40, ground - 190, 'Ha! Not today!', 44));
+        }
+      } else if (item.kind === 'mayor') {
+        drawStroller(c, X(x), ground - 34, hitFor === null ? 0 : time, hitFor, { splat, hat: 'top', shirt: '#b8433a', chain: true });
+        drawPodium(c, X(x), ground);
+        if (hitFor === null && x < 0.9)
+          bubbles.push(() => bubble(c, X(x) + 250, ground - 300, 360, 70, X(x) + 50, ground - 230, 'Ladies and gentlemen...', 42));
+      }
       else if (item.kind === 'sunbather') drawSunbather(c, X(x), ground, time, hitFor);
       else drawIceCreamLady(c, X(x), ground, time, hitFor, !!thing.cone, splat, holds);
 

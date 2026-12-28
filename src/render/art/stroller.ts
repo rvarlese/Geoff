@@ -12,8 +12,13 @@ export interface Look {
   splat?: boolean;
   /** food held up in front of him, until Geoff has it */
   holds?: 'chips' | 'sausage' | null;
-  /** the sausage man: a jumper and a flat cap */
-  cap?: boolean;
+  /** the sausage man wears a flat cap, the umbrella man a bowler, the Mayor a topper */
+  hat?: 'hanky' | 'cap' | 'bowler' | 'top';
+  shirt?: string;
+  /** the Mayor's chain of office */
+  chain?: boolean;
+  /** an umbrella held over his head, or lowered to his side */
+  brolly?: 'up' | 'down';
 }
 
 /** a sausage on a wooden fork, gripped at (0, 0) */
@@ -29,7 +34,8 @@ export function drawSausage(c: Ctx) {
  */
 export function drawStroller(c: Ctx, x: number, y: number, time: number, hitFor: number | null, look: Look = { splat: true }) {
   const angry = hitFor !== null;
-  const shirt = look.cap ? '#3f6f9a' : SHIRT;
+  const hat = look.hat ?? 'hanky';
+  const shirt = look.shirt ?? SHIRT;
   const step = Math.sin(time * (angry ? 14 : 7));
   // a hop of pure surprise, then stamping
   const hop = angry && hitFor < 0.35 ? Math.sin((hitFor / 0.35) * Math.PI) * 34 : 0;
@@ -46,7 +52,7 @@ export function drawStroller(c: Ctx, x: number, y: number, time: number, hitFor:
   c.rotate(angry ? 0 : step * 0.03);
   shape(c, 'M-46-84L-42-14H-14L-4-70L8-14H38L42-84Z', TROUSERS, 5);
   shape(c, 'M-58-158Q-4-184 52-158Q66-116 46-76Q-2-60-50-76Q-70-116-58-158Z', shirt, 6);
-  if (!look.cap) line(c, 'M-30-164L-24-74M28-164L22-74', 8, RED);
+  if (hat === 'hanky') line(c, 'M-30-164L-24-74M28-164L22-74', 8, RED);
 
   if (angry) {
     // shaking fist
@@ -63,7 +69,7 @@ export function drawStroller(c: Ctx, x: number, y: number, time: number, hitFor:
     shape(c, 'M46-152Q78-130 76-88L58-86Q58-116 40-126Z', shirt, 5);
     shape(c, oval(68, -80, 14), SKIN, 5);
   }
-  if (!look.holds) {
+  if (!look.holds && !look.brolly) {
     shape(c, 'M-56-150Q-88-122-76-86L-58-90Q-62-116-40-124Z', shirt, 5);
     shape(c, oval(-68, -80, 14), SKIN, 5);
   }
@@ -83,16 +89,46 @@ export function drawStroller(c: Ctx, x: number, y: number, time: number, hitFor:
   flat(c, oval(12, -221, 5), INK);
   shape(c, 'M-38-188q20-12 34-2q14-10 34 2q-18 8-34 2q-16 6-34-2Z', '#8a5a3c', 3, 1);
 
-  if (look.cap) {
+  if (hat === 'cap') {
     shape(c, 'M-52-244Q-56-290-2-286Q48-284 46-244Q4-258-30-246Q-50-234-72-240Q-68-252-52-244Z', '#6b5a4a', 5);
+  } else if (hat === 'bowler') {
+    shape(c, 'M-44-248Q-46-304-4-304Q38-304 36-248Z', '#2b2140', 5);
+    shape(c, 'M-66-248Q-4-268 58-248Q-4-232-66-248Z', '#2b2140', 5);
+  } else if (hat === 'top') {
+    shape(c, 'M-40-250L-46-336Q-4-348 38-336L32-250Z', '#2b2140', 6);
+    line(c, 'M-41-270Q-4-280 33-270', 14, RED);
+    shape(c, 'M-66-250Q-4-270 58-250Q-4-234-66-250Z', '#2b2140', 5);
   } else {
     // knotted hanky
     shape(c, 'M-50-240Q-44-276-4-276Q38-276 44-240Q-2-254-50-240Z', CREAM, 5);
     shape(c, oval(-52, -244, 9), CREAM, 4);
     shape(c, oval(46, -244, 9), CREAM, 4);
   }
+  if (look.chain) {
+    line(c, 'M-42-164Q-38-108-4-96Q30-108 36-164', 12);
+    line(c, 'M-42-164Q-38-108-4-96Q30-108 36-164', 6, '#f0b429');
+    shape(c, oval(-4, -92, 17), '#f0b429', 5);
+  }
   // ...and the evidence
   if (angry && look.splat) shape(c, 'M-30-276Q-22-300 4-290Q20-306 30-286Q50-282 36-268Q40-246 30-240Q22-244 24-262Q6-258-4-266Q-8-250-16-252Q-22-256-20-268Q-42-262-30-276Z', '#fff', 4, 1);
+
+  if (look.brolly) {
+    const canopy = 'M-104 0Q-96-78 0-82Q96-78 104 0Q78-18 52 0Q26-18 0 0Q-26-18-52 0Q-78-18-104 0Z';
+    c.save();
+    if (look.brolly === 'up') {
+      line(c, 'M-70-120L-20-322', 9);
+      c.translate(-12, -318);
+      shape(c, canopy, RED, 6);
+      line(c, 'M0-82v-18', 7);
+    } else {
+      // furled and held out of the way
+      line(c, 'M-86-128L-132-8', 9);
+      shape(c, 'M-92-120L-124-104L-126-34Z', RED, 5);
+    }
+    c.restore();
+    shape(c, 'M-50-152Q-82-138-92-118L-72-104Q-62-124-42-126Z', shirt, 5);
+    shape(c, oval(-84, -116, 14), SKIN, 5);
+  }
 
   // the food arm goes on last, in front of everything
   if (look.holds) {

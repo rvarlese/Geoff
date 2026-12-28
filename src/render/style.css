@@ -66,3 +66,9 @@ h2 b { float: right; font-size: 20px; }
 #end-rank { border: .6vh double #c94233; border-radius: 50%; color: #c94233; padding: 2.5vh 2vh; transform: rotate(-8deg); font-size: 4vh; line-height: 1.1; }
 #end .small { font-size: 2.6vh; }
 #end kbd { background: rgba(29, 20, 48, .12); }
+
+#name-form label { display: block; }
+#name { font: inherit; font-size: 4.5vh; width: 10em; text-align: center; color: #1d1430; background: #fff; border: .5vh solid #1d1430; border-radius: 1vh; }
+#scores { margin: 1vh auto 0; padding-left: 1.5em; max-width: 14em; font-size: 3vh; text-align: left; }
+#scores li b { float: right; }
+#end-score { font-size: 11vh; }

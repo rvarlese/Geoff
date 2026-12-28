@@ -112,3 +112,13 @@ export function drawFeather(c: Ctx, x: number, y: number, turn: number) {
   line(c, 'M-22 1L10 0', 2);
   c.restore();
 }
+
+/** the Mayor's stand, in front of his legs. Drawn with its foot at (x, y). */
+export function drawPodium(c: Ctx, x: number, y: number) {
+  c.save();
+  c.translate(x, y);
+  shape(c, 'M-74 0L-62-78H62L74 0Z', '#8a5a3c', 6);
+  shape(c, 'M-78-96H78V-76H-78Z', YELLOW, 6);
+  words(c, 'MAYOR', 0, -26, 34, CREAM);
+  c.restore();
+}

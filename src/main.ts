@@ -9,6 +9,7 @@ import { drawFlight } from './render/flight';
 import { drawGeoff } from './render/art/geoff';
 import { drawMoves } from './render/moves';
 import { drawSession } from './render/session';
+import { addScore, loadScores, qualifies, saveScores } from './scores';
 import { Sound } from './render/sound';
 import { Session } from './session';
 import { setupMeters, updatePanel } from './render/panel';
@@ -92,11 +93,47 @@ function play() {
 function showEnd() {
   const game = session.game;
   $('end-score').textContent = String(game.score);
-  $('end-hits').textContent = String(game.hits);
+  $('end-hits').textContent = game.hits === 1 ? '1 person' : `${game.hits} people`;
   $('end-combo').textContent = String(game.bestStreak);
   $('end-rank').textContent = game.rank;
   show('end');
+  const scores = loadScores(localStorage);
+  listScores(scores);
+  $('name-form').hidden = !qualifies(scores, game.score);
+  if (!$('name-form').hidden) {
+    $<HTMLInputElement>('name').value = '';
+    $('name').focus();
+  }
 }
+
+function listScores(scores: ReturnType<typeof loadScores>) {
+  $('scores').replaceChildren(
+    ...scores.slice(0, 5).map(({ name, score }) => {
+      const row = document.createElement('li');
+      const points = document.createElement('b');
+      points.textContent = String(score);
+      row.append(name, points);
+      return row;
+    }),
+  );
+  $('best').textContent = scores.length ? `Top menace: ${scores[0].name}, ${scores[0].score}` : '';
+}
+
+function closeNameForm() {
+  $('name-form').hidden = true;
+  $('name').blur();
+}
+
+$('name-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $<HTMLInputElement>('name').value.trim();
+  if (name) {
+    const scores = addScore(loadScores(localStorage), name, session.game.score);
+    saveScores(localStorage, scores);
+    listScores(scores);
+  }
+  closeNameForm();
+});
 
 function startTracking() {
   flight = new Flight();
@@ -135,6 +172,11 @@ addEventListener('keyup', (e) => {
 addEventListener('keydown', (e) => {
   sound ??= new Sound();
   sound.wake();
+  // while a name is being typed, the letters are not commands
+  if (e.target instanceof HTMLInputElement) {
+    if (e.code === 'Escape') closeNameForm();
+    return;
+  }
   if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   switch (e.code) {
@@ -259,5 +301,6 @@ for (const id of ['title-geoff', 'stamp-geoff']) {
 }
 const moves = [...document.querySelectorAll<HTMLCanvasElement>('#moves canvas')];
 setupMeters();
+listScores(loadScores(localStorage));
 show('start');
 requestAnimationFrame(frame);

@@ -2,7 +2,11 @@
 
 A webcam-controlled game projected on a wall. See [PLAN.md](PLAN.md).
 
-**Now at M4:** the look is signed off. Body controls still need tuning on a real wall.
+**Now at M5:** high scores, the umbrella man, the Mayor and offline play are in. Body controls still need
+tuning on a real wall.
+
+**Before a party:** run `npm run dev` once with internet. It saves the pose models into `public/mediapipe/`, and
+after that the game needs no wifi. High scores are kept in Chrome on that laptop.
 
 The look follows the approved `art/still-frame.png`. Drawing is in `src/render/art/`, sound in
 `src/render/sound.ts` (synthesised, so there is nothing to license). Fonts: Luckiest Guy (Apache 2.0) and

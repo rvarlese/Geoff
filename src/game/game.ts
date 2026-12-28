@@ -20,6 +20,10 @@ export const RULES = {
   snatchFill: 1,
   /** for doing both to the same person */
   bothBonus: 100,
+  /** the umbrella man lowers it this long before Geoff reaches him, for this long */
+  brollyDown: 1.3,
+  brollyShut: 2.1,
+  brollyTop: 0.29,
   /** seconds of warning before the moment to let go, and between beeps */
   warn: 1.5,
   /** release heights at which a hit scores x2 and x3 */
@@ -50,6 +54,8 @@ export const TARGETS: Record<TargetKind, Target> = {
   icecream: { half: 0.022, height: 0.2, speed: 0, points: 150, says: 'My best hat!', food: { dx: -0.038, says: 'My ice cream!' } },
   muncher: { half: 0.022, height: 0.2, speed: -0.03, points: 100, says: 'Oi!', food: { dx: -0.042, says: 'Me chips!' } },
   sausage: { half: 0.022, height: 0.2, speed: 0, points: 150, says: 'Blimey!', food: { dx: -0.042, says: "That's my sausage!" } },
+  umbrella: { half: 0.022, height: 0.2, speed: 0, points: 250, says: 'How very dare you!' },
+  mayor: { half: 0.045, height: 0.25, speed: 0, points: 1000, says: 'Outrageous!' },
 };
 export const CONE = { dx: -0.038, half: 0.011, points: 300 };
 
@@ -61,7 +67,17 @@ const RANKS: [number, string][] = [
   [0, 'Harmless Pigeon'],
 ];
 
-const cry = (who: TargetKind) => (who === 'sunbather' ? 'hmph' : who === 'icecream' ? 'gasp' : 'oi');
+const cry = (who: TargetKind) =>
+  who === 'sunbather' || who === 'mayor' ? 'hmph' : who === 'icecream' ? 'gasp' : 'oi';
+
+/** Whether the umbrella man due at `item.at` can be hit at time t. */
+export function brollyIsDown(item: Item, t: number) {
+  const since = t - (item.at - RULES.brollyDown);
+  return since >= 0 && since <= RULES.brollyShut;
+}
+
+const sheltered = (item: Item, t: number) =>
+  item.type === 'target' && item.kind === 'umbrella' && !brollyIsDown(item, t);
 
 /** How far the town has scrolled after t seconds: 0.22 W/s rising to 0.28. */
 export function distanceAt(t: number) {
@@ -79,6 +95,8 @@ export interface Thing {
   cone?: boolean;
   /** their food has been taken */
   robbedAt?: number;
+  /** a poo bounced off their umbrella */
+  blockedAt?: number;
   /** the last warning beep given, 3 then 2 then 1 then 0 */
   beeped?: number;
 }
@@ -221,7 +239,7 @@ export class Game {
       const ahead = this.itemX(item, land) - FLIGHT.x;
       const closing = FLIGHT.scroll + 0.001 * land - TARGETS[item.kind].speed;
       const eta = Math.max(0, (ahead - half) / closing);
-      if (ahead < -half || eta > RULES.warn) continue;
+      if (ahead < -half || eta > RULES.warn || sheltered(item, land + eta)) continue;
       if (!next || eta < next.eta) next = { thing, eta, now: eta === 0 };
     }
     return next;
@@ -281,7 +299,7 @@ export class Game {
   private victim(x: number, landAt: number) {
     for (const thing of this.things) {
       const { item } = thing;
-      if (thing.done || item.type !== 'target') continue;
+      if (thing.done || item.type !== 'target' || sheltered(item, landAt)) continue;
       const spec = TARGETS[item.kind];
       const at = this.itemX(item, landAt);
       if (item.kind === 'icecream' && thing.robbedAt === undefined && Math.abs(x - (at + CONE.dx)) <= CONE.half * RULES.generous)
@@ -295,6 +313,7 @@ export class Game {
     this.drops = this.drops.filter((drop) => {
       drop.vy -= FLIGHT.pooGravity * dt;
       drop.y += drop.vy * dt;
+      if (drop.y <= RULES.brollyTop && this.blocked()) return false;
       const found = this.victim(FLIGHT.x, drop.landAt);
       if (found && drop.y <= found.spec.height) {
         found.thing.done = true;
@@ -321,6 +340,19 @@ export class Game {
       this.noises.push({ name: 'splat' });
       return false;
     });
+  }
+
+  /** A poo arriving on an open umbrella. */
+  private blocked() {
+    const thing = this.things.find(
+      ({ item, done }) =>
+        !done && sheltered(item, this.time) && Math.abs(this.itemX(item) - FLIGHT.x) <= this.hitHalf('umbrella'),
+    );
+    if (!thing) return false;
+    thing.blockedAt = this.time;
+    this.streak = 0;
+    this.noises.push({ name: 'splat' }, { name: 'hmph' });
+    return true;
   }
 
   private snatch(thing: Thing, kind: TargetKind) {

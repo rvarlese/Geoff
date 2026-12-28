@@ -7,8 +7,11 @@ export type ModelName = (typeof MODELS)[number];
 export type Aspect = '16:9' | '4:3';
 export type TrackerState = 'off' | 'loading' | 'on' | 'error';
 
-const modelUrl = (name: ModelName) =>
-  `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${name}/float16/1/pose_landmarker_${name}.task`;
+// The copy fetched by scripts/fetch-models.mjs comes first, so that no wifi is needed.
+const modelUrls = (name: ModelName) => [
+  `/mediapipe/models/pose_landmarker_${name}.task`,
+  `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${name}/float16/1/pose_landmarker_${name}.task`,
+];
 
 const SIZES = { '16:9': { width: 1280, height: 720 }, '4:3': { width: 960, height: 720 } };
 
@@ -54,12 +57,16 @@ export class Tracker {
       step = 'Could not load MediaPipe';
       const { FilesetResolver, PoseLandmarker } = await import('@mediapipe/tasks-vision');
       const fileset = await FilesetResolver.forVisionTasks('/mediapipe/wasm');
-      const create = (name: ModelName, delegate: 'GPU' | 'CPU') =>
-        PoseLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: modelUrl(name), delegate },
-          runningMode: 'VIDEO',
-          numPoses: 1,
-        });
+      const create = async (name: ModelName, delegate: 'GPU' | 'CPU') => {
+        const from = (url: string) =>
+          PoseLandmarker.createFromOptions(fileset, {
+            baseOptions: { modelAssetPath: url, delegate },
+            runningMode: 'VIDEO',
+            numPoses: 1,
+          });
+        const [local, remote] = modelUrls(name);
+        return from(local).catch(() => from(remote));
+      };
       this.make = async (name) => {
         try {
           const landmarker = await create(name, 'GPU');
