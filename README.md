@@ -2,7 +2,7 @@
 
 A webcam-controlled game projected on a wall. See [PLAN.md](PLAN.md).
 
-**Now at M4:** artwork and sound are in, waiting to be signed off. Body controls still need tuning on a real wall.
+**Now at M4:** the look is signed off. Body controls still need tuning on a real wall.
 
 The look follows the approved `art/still-frame.png`. Drawing is in `src/render/art/`, sound in
 `src/render/sound.ts` (synthesised, so there is nothing to license). Fonts: Luckiest Guy (Apache 2.0) and
