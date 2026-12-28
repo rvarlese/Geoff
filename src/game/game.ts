@@ -25,8 +25,8 @@ export const RULES = {
 
 export const TARGETS: Record<TargetKind, { half: number; height: number; speed: number; points: number; says: string }> = {
   stroller: { half: 0.022, height: 0.2, speed: -0.03, points: 100, says: 'Oi!' },
-  sunbather: { half: 0.055, height: 0.09, speed: 0, points: 50, says: 'Well, I never!' },
-  icecream: { half: 0.022, height: 0.2, speed: 0, points: 150, says: 'Me cornet!' },
+  sunbather: { half: 0.055, height: 0.14, speed: 0, points: 50, says: 'Well, I never!' },
+  icecream: { half: 0.022, height: 0.2, speed: 0, points: 150, says: 'My best hat!' },
 };
 export const CONE = { dx: -0.038, half: 0.011, points: 300 };
 
@@ -50,6 +50,8 @@ export interface Thing {
   /** target hit, or chips eaten */
   done: boolean;
   hitAt?: number;
+  /** the hit was on the cornet */
+  cone?: boolean;
 }
 
 export interface Drop {
@@ -58,6 +60,12 @@ export interface Drop {
   /** when it will reach the ground */
   landAt: number;
   multiplier: number;
+}
+
+/** Something to be heard. `length` is how long a falling poo whistles. */
+export interface Noise {
+  name: 'flap' | 'drop' | 'splat' | 'oi' | 'hmph' | 'gasp' | 'bonk' | 'chips' | 'parp' | 'squawk';
+  length?: number;
 }
 
 /** A splat, a caption over a person, a shout that stays with Geoff, or a puff of feathers. */
@@ -86,6 +94,8 @@ export class Game {
   bestStreak = 0;
   bonks = 0;
   pooedAt = -Infinity;
+  /** waiting to be played; whoever plays them empties it */
+  noises: Noise[] = [];
   wobbleUntil = 0;
   immuneUntil = 0;
   /** the player is out of sight: hold Geoff level and let nothing hit him */
@@ -139,13 +149,18 @@ export class Game {
     if (this.state !== 'flying') return;
     if (e.type === 'sink') return this.flight.apply(e);
     if (this.wobbling) return;
-    if (e.type === 'flap') return this.flight.apply(e);
+    if (e.type === 'flap') {
+      this.noises.push({ name: 'flap' });
+      return this.flight.apply(e);
+    }
     if (this.tank === 0) {
       this.effect('shout', this.distance, this.flight.y - 0.08, '*parp*');
+      this.noises.push({ name: 'parp' });
       return;
     }
     this.tank--;
     this.pooedAt = this.time;
+    this.noises.push({ name: 'drop', length: fallTime(this.flight.y) });
     const y = this.flight.y;
     const multiplier = y >= RULES.high ? 3 : y >= RULES.middle ? 2 : 1;
     this.drops.push({ y, vy: 0, landAt: this.time + fallTime(y), multiplier });
@@ -168,6 +183,7 @@ export class Game {
       this.state = 'landing';
       this.landingFrom = this.flight.y;
       this.flight.sinking = false;
+      this.noises.push({ name: 'squawk' });
     }
     if (this.state === 'landing') {
       const s = Math.min(1, (this.time - DURATION) / RULES.landing);
@@ -213,6 +229,7 @@ export class Game {
       if (found && drop.y <= found.spec.height) {
         found.thing.done = true;
         found.thing.hitAt = this.time;
+        found.thing.cone = found.cone;
         const who = (found.thing.item as { kind: TargetKind }).kind;
         this.hits++;
         this.streak++;
@@ -222,6 +239,7 @@ export class Game {
         const points = Math.round(base * drop.multiplier * combo);
         this.score += points;
         const world = this.distance;
+        this.noises.push({ name: 'splat' }, { name: who === 'stroller' ? 'oi' : who === 'sunbather' ? 'hmph' : 'gasp' });
         this.effect('splat', world, found.spec.height, undefined, who);
         this.effect('caption', world, found.spec.height + 0.07, `${found.cone ? 'Not the flake!' : found.spec.says}  +${points}`, who);
         return false;
@@ -229,6 +247,7 @@ export class Game {
       if (drop.y > FLIGHT.ground) return true;
       this.streak = 0;
       this.effect('splat', this.distance, FLIGHT.ground);
+      this.noises.push({ name: 'splat' });
       return false;
     });
   }
@@ -244,6 +263,7 @@ export class Game {
           thing.done = true;
           this.tank = Math.min(RULES.tank, this.tank + RULES.chipsFill);
           this.effect('shout', this.distance, y + 0.09, 'Chips!');
+          this.noises.push({ name: 'chips' });
         }
         continue;
       }
@@ -260,6 +280,7 @@ export class Game {
         this.flight.vy = 0;
         this.effect('feathers', this.distance, y);
         this.effect('shout', this.distance, y + 0.09, 'BONK');
+        this.noises.push({ name: 'bonk' }, { name: 'squawk' });
       }
     }
   }

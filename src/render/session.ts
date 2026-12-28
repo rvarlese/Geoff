@@ -2,7 +2,8 @@
 import { PREFLIGHT, type Session } from '../session';
 import { FLIGHT } from '../game/flight';
 import { fallTime } from '../game/game';
-import { bubble } from './art/paint';
+import { bubble, words } from './art/paint';
+import { drawPaper, drawTown } from './art/town';
 import { drawGeoff } from './art/geoff';
 import { drawStroller } from './art/stroller';
 import { drawGame, wingAngle } from './game';
@@ -44,11 +45,7 @@ function drawPreflight(canvas: HTMLCanvasElement, s: Session, camera: CameraView
   const c = canvas.getContext('2d')!;
   const X = (x: number) => x * W;
   const Y = (y: number) => (1 - y) * H;
-  c.fillStyle = '#17a9b8';
-  c.fillRect(0, 0, W, H);
-  c.fillStyle = '#3b3350';
-  c.fillRect(0, Y(0.09), W, H * 0.09);
-
+  drawTown(c, 0, s.phaseTime);
   const title = {
     stand: 'Stand on the X',
     flap: 'Flap three times',
@@ -56,7 +53,6 @@ function drawPreflight(canvas: HTMLCanvasElement, s: Session, camera: CameraView
     go: 'Off you go!',
     flying: '',
   }[s.phase];
-  words(c, title, W / 2, 130, 100);
 
   // the player, mirrored, with the X under their feet
   drawPicture(c, camera.picture, 660, 200, 900, 506);
@@ -100,7 +96,9 @@ function drawPreflight(canvas: HTMLCanvasElement, s: Session, camera: CameraView
     if (hit) bubble(c, gx + 190, Y(0.34), 150, 76, gx + 90, Y(0.27), 'Oi!!', 62);
     drawGeoff(c, gx, Y(PREFLIGHT.practiceY), { wing, tank: s.dropped === null ? 5 : 4, cocked: s.dropped !== null && s.dropped < 0.45 });
   }
-  words(c, 'Enter skips this step', 30, H - 24, 28, '#fff4dc', 'left');
+  drawPaper(c);
+  words(c, title, W / 2, 140, 100);
+  words(c, 'Enter skips this step', 44, H - 36, 28, undefined, 'left');
 }
 
 /** the camera picture, fitted inside a box */
@@ -110,15 +108,4 @@ function drawPicture(c: CanvasRenderingContext2D, picture: HTMLCanvasElement | n
   if (!picture?.width) return;
   const k = Math.min(w / picture.width, h / picture.height);
   c.drawImage(picture, x + (w - picture.width * k) / 2, y + (h - picture.height * k) / 2, picture.width * k, picture.height * k);
-}
-
-function words(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, colour = '#fff4dc', align: CanvasTextAlign = 'center') {
-  c.font = `900 ${size}px system-ui, sans-serif`;
-  c.textAlign = align;
-  c.lineJoin = 'round';
-  c.lineWidth = size / 5;
-  c.strokeStyle = INK;
-  c.strokeText(text, x, y);
-  c.fillStyle = colour;
-  c.fillText(text, x, y);
 }

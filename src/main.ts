@@ -6,7 +6,9 @@ import { count, judge, type Count } from './gestures/replay';
 import { signals } from './gestures/signals';
 import type { InputEvent } from './input';
 import { drawFlight } from './render/flight';
+import { drawGeoff } from './render/art/geoff';
 import { drawSession } from './render/session';
+import { Sound } from './render/sound';
 import { Session } from './session';
 import { setupMeters, updatePanel } from './render/panel';
 import { drawPreview } from './render/preview';
@@ -28,6 +30,8 @@ let screen: Screen = 'start';
 let cameraLag = Number(localStorage.getItem('geoff.lag') ?? 150);
 let session = new Session(cameraLag / 1000);
 let inset = false;
+// made on the first key press, which is when a browser will allow it
+let sound: Sound | null = null;
 const picture = document.createElement('canvas');
 
 let flight = new Flight();
@@ -128,6 +132,8 @@ addEventListener('keyup', (e) => {
 });
 
 addEventListener('keydown', (e) => {
+  sound ??= new Sound();
+  sound.wake();
   if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   switch (e.code) {
@@ -137,6 +143,9 @@ addEventListener('keydown', (e) => {
       return key({ type: 'sink', on: true });
     case 'Space':
       return key({ type: 'poo' });
+    case 'KeyM':
+      sound.toggle();
+      return;
     case 'Escape':
       return back();
     case 'KeyF':
@@ -212,8 +221,11 @@ function frame(now: number) {
             ? `${tracker.fps.toFixed(0)} fps · ${tracker.model}`
             : '';
     drawSession($<HTMLCanvasElement>('stage'), session, { picture, status, inset });
+    for (const noise of session.game.noises.splice(0)) sound?.play(noise);
     if (screen === 'game' && session.game.state === 'done') showEnd();
-  } else if (screen === 'tracking') {
+  }
+  sound?.music(screen === 'game' && session.phase === 'flying' && !session.paused && session.game.state === 'flying', session.game.time / 60);
+  if (screen === 'tracking') {
     for (; owed >= STEP; owed -= STEP) flight.step();
     drawFlight(flightCanvas, flight);
     $('totals').textContent = `${totals.flaps} flaps · ${totals.poos} poos · ${flight.sinking ? 'sinking' : 'gliding'}`;
@@ -228,12 +240,18 @@ function frame(now: number) {
       recorder.state === 'countdown'
         ? `Get ready: ${TAKES[take].label}`
         : `● ${TAKES[take].label} · ${takeCount.flaps} flaps, ${takeCount.poos} poos`;
-  } else owed = 0;
+  } else if (screen === 'start') owed = 0; // a game keeps its leftover time for the next frame
   requestAnimationFrame(frame);
 }
 
 // the canvas cannot use a font until it has been asked for
 void document.fonts.load("40px 'Caveat Brush'");
+// Geoff on the title screen and on the stamp
+void document.fonts.load("40px 'Luckiest Guy'");
+for (const id of ['title-geoff', 'stamp-geoff']) {
+  const c = $<HTMLCanvasElement>(id).getContext('2d')!;
+  drawGeoff(c, 150, 130, { wing: 0.8, tank: 5 });
+}
 setupMeters();
 show('start');
 requestAnimationFrame(frame);

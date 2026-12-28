@@ -8,21 +8,28 @@
 </head>
 <body>
   <main id="start">
+    <canvas id="title-geoff" width="300" height="220"></canvas>
     <h1>Geoff the Seagull</h1>
     <p>Press <kbd>Enter</kbd> to play</p>
-    <p class="small"><kbd>↑</kbd> flap · <kbd>↓</kbd> hold to sink · <kbd>Space</kbd> poo · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> back</p>
-    <p class="small">Flap your arms and lift a leg, or use the keys. <kbd>D</kbd> camera view · <kbd>T</kbd> tracking test</p>
+    <p class="small">Flap your arms and lift a leg, or use <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Space</kbd></p>
+    <p class="small"><kbd>F</kbd> fullscreen · <kbd>M</kbd> sound off / on · <kbd>D</kbd> camera view · <kbd>T</kbd> tracking test · <kbd>Esc</kbd> back</p>
   </main>
 
   <main id="game" hidden>
     <canvas id="stage"></canvas>
     <div id="lag"></div>
     <section id="end" hidden>
-      <h2>Wish you weren't here</h2>
-      <p id="end-score"></p>
-      <p><span id="end-hits"></span> people hit · best run <span id="end-combo"></span></p>
-      <p id="end-rank"></p>
-      <p class="small"><kbd>Enter</kbd> again · <kbd>Esc</kbd> back</p>
+      <div class="message">
+        <h2>Wish you weren't here</h2>
+        <p id="end-score"></p>
+        <p><span id="end-hits"></span> people hit · best run <span id="end-combo"></span></p>
+        <p>Love, Geoff x</p>
+      </div>
+      <div class="address">
+        <canvas id="stamp-geoff" width="300" height="220"></canvas>
+        <p id="end-rank"></p>
+        <p class="small"><kbd>Enter</kbd> again · <kbd>Esc</kbd> back</p>
+      </div>
     </section>
   </main>
 

@@ -89,8 +89,12 @@ export class Session {
       this.game.lag = fromBody || this.body ? this.lag : 0;
       this.game.apply(e);
     } else if (this.phase === 'flap' && e.type === 'flap') {
+      this.game.noises.push({ name: 'flap' });
       if (++this.flaps >= PREFLIGHT.flaps) this.fitFlap();
-    } else if (this.phase === 'leg' && e.type === 'poo') this.dropped ??= 0;
+    } else if (this.phase === 'leg' && e.type === 'poo' && this.dropped === null) {
+      this.dropped = 0;
+      this.game.noises.push({ name: 'drop', length: fallTime(PREFLIGHT.practiceY - 0.15) });
+    }
   }
 
   /** Enter: move on without finishing this step. */
@@ -113,6 +117,8 @@ export class Session {
       if (this.phaseTime >= PREFLIGHT.giveUp) this.next('leg');
     } else if (this.phase === 'leg') {
       if (this.dropped !== null) {
+        const lands = fallTime(PREFLIGHT.practiceY - 0.15);
+        if (this.dropped < lands && this.dropped + dt >= lands) this.game.noises.push({ name: 'splat' }, { name: 'oi' });
         this.dropped += dt;
         // a moment after it lands, by which time the lift has peaked
         if (this.dropped >= fallTime(PREFLIGHT.practiceY) + 0.8) {

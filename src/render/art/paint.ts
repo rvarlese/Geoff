@@ -43,16 +43,34 @@ export function line(c: Ctx, d: string, width = 4, colour = INK) {
 export const oval = (x: number, y: number, rx: number, ry = rx) =>
   `M${x - rx} ${y}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0z`;
 
-/** a hand-lettered speech bubble with its tail pointing down to (tx, ty) */
+/** a hand-lettered speech bubble with its tail pointing to (tx, ty) */
 export function bubble(c: Ctx, x: number, y: number, w: number, h: number, tx: number, ty: number, text: string, size: number) {
+  // drawn around (0, 0), and rounded, so that the path cache stays small
+  const dx = Math.round(tx - x);
+  const dy = Math.round(ty - y);
+  c.save();
+  c.translate(x, y);
   shape(
     c,
-    `M${x - w / 2} ${y}C${x - w / 2} ${y - h} ${x + w / 2} ${y - h} ${x + w / 2} ${y}C${x + w / 2} ${y + h * 0.7} ${x + 16} ${y + h * 0.7} ${x + 4} ${y + h * 0.54}L${tx} ${ty}L${x - 28} ${y + h * 0.5}C${x - w / 2 + 10} ${y + h * 0.4} ${x - w / 2} ${y + h * 0.2} ${x - w / 2} ${y}Z`,
+    `M${-w / 2} 0C${-w / 2} ${-h} ${w / 2} ${-h} ${w / 2} 0C${w / 2} ${h * 0.7} 16 ${h * 0.7} 4 ${h * 0.54}L${dx} ${dy}L-28 ${h * 0.5}C${-w / 2 + 10} ${h * 0.4} ${-w / 2} ${h * 0.2} ${-w / 2} 0Z`,
     CREAM,
     4,
   );
   c.font = `${size}px 'Caveat Brush', cursive`;
   c.textAlign = 'center';
   c.fillStyle = INK;
-  c.fillText(text, x, y + size * 0.33);
+  c.fillText(text, 0, size * 0.33);
+  c.restore();
+}
+
+/** fat outlined lettering */
+export function words(c: Ctx, text: string, x: number, y: number, size: number, colour = CREAM, align: CanvasTextAlign = 'center') {
+  c.font = `${size}px 'Luckiest Guy', system-ui, sans-serif`;
+  c.textAlign = align;
+  c.lineJoin = 'round';
+  c.lineWidth = size / 5;
+  c.strokeStyle = INK;
+  c.strokeText(text, x, y);
+  c.fillStyle = colour;
+  c.fillText(text, x, y);
 }

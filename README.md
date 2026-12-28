@@ -2,10 +2,11 @@
 
 A webcam-controlled game projected on a wall. See [PLAN.md](PLAN.md).
 
-**Now at M3:** the whole game in plain shapes, played with your body or the keyboard. Needs tuning on a real wall.
+**Now at M4:** artwork and sound are in, waiting to be signed off. Body controls still need tuning on a real wall.
 
-The look is approved: `art/still-frame.png` is the reference for the M4 artwork. M4 has started: Geoff and
-the strolling man are drawn (`src/render/art/`); everything else is still plain shapes.
+The look follows the approved `art/still-frame.png`. Drawing is in `src/render/art/`, sound in
+`src/render/sound.ts` (synthesised, so there is nothing to license). Fonts: Luckiest Guy (Apache 2.0) and
+Caveat Brush (OFL).
 
 ## Run it
 
@@ -31,6 +32,7 @@ Enter skips a step. With no camera, skip through and play with the keys.
 | `[` / `]` | Adjust camera lag (body controls only) |
 | Up / Down / Space | Flap / sink (hold) / poo |
 | V | Swap the flying test and the camera |
+| M | Sound off / on |
 | D / F / Q | Camera view or tracking panel / fullscreen / change model |
 | A | Ask the camera for 16:9 or 4:3 |
 | 1–7 | Pick which recording (PLAN.md section 6) |
