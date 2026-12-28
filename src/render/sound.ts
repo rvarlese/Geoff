@@ -31,6 +31,16 @@ export class Sound {
     if (this.ac instanceof AudioContext && this.ac.state === 'suspended') void this.ac.resume();
   }
 
+  /** a loud squawk and splat, to find out whether the speakers are working */
+  async test() {
+    if (this.ac instanceof AudioContext) await this.ac.resume();
+    if (this.muted) return 'Sound is off. Press M to turn it on.';
+    if (this.ac.state !== 'running') return 'Chrome is blocking sound. Click the page, then press S again.';
+    this.play({ name: 'squawk' });
+    setTimeout(() => this.play({ name: 'splat' }), 600);
+    return 'Playing a squawk and a splat. Hear nothing? Check the laptop volume and sound output.';
+  }
+
   toggle() {
     this.muted = !this.muted;
     this.out.gain.value = this.muted ? 0 : 0.7;

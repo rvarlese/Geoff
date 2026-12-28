@@ -145,7 +145,10 @@ addEventListener('keydown', (e) => {
     case 'Space':
       return key({ type: 'poo' });
     case 'KeyM':
-      sound.toggle();
+      $('sound-status').textContent = sound.toggle() ? 'Sound off' : 'Sound on';
+      return;
+    case 'KeyS':
+      void sound.test().then((message) => ($('sound-status').textContent = message));
       return;
     case 'Escape':
       return back();
