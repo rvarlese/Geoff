@@ -36,7 +36,7 @@ describe('signals', () => {
   });
 
   it('uses the elbow when a wrist is lost, and the other arm when an arm is lost', () => {
-    expect(signals(body({ wristL: { vis: 0.1 }, elbowL: { y: 0.25 }, wristR: { y: 0.25 } }), A).wristHeight).toBeCloseTo(0.2);
+    expect(signals(body({ wristL: { vis: 0.1 }, elbowL: { y: 0.25 }, wristR: { y: 0.25 } }), A).wristHeight).toBeCloseTo(0.3);
     expect(signals(body({ wristL: { vis: 0 }, elbowL: { vis: 0 }, wristR: { y: 0.2 } }), A).wristHeight).toBeCloseTo(0.4);
   });
 

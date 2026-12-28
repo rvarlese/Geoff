@@ -2,7 +2,7 @@
 
 A webcam-controlled game projected on a wall. See [PLAN.md](PLAN.md).
 
-**Now at M0:** camera, pose tracking, tracking panel and recorder. No game yet.
+**Now at M1:** body controls, shown with a test dot that flies and drops dots. No game yet.
 
 ## Run it
 
@@ -20,6 +20,8 @@ Open http://localhost:5173 in Chrome, press Enter and allow the camera. The firs
 | Key | Action |
 |---|---|
 | Enter / Esc | Start camera / back to start screen |
+| Up / Down / Space | Flap / sink (hold) / poo |
+| V | Swap the flying test and the camera |
 | D / F / Q | Tracking panel / fullscreen / change model |
 | A | Ask the camera for 16:9 or 4:3 |
 | 1–7 | Pick which recording (PLAN.md section 6) |
@@ -33,3 +35,6 @@ Recordings download as `.jsonl` files. Keep them in `recordings/`, which git ign
 ```bash
 npm test
 ```
+
+Put recordings in `recordings/` and the tests also play each one back through the detector and print
+its counts. Thresholds are in `src/gestures/signals.ts`.

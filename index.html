@@ -10,11 +10,12 @@
   <main id="start">
     <h1>Geoff the Seagull</h1>
     <p>Press <kbd>Enter</kbd> to start the camera</p>
-    <p class="small">M0: tracking test. No game yet.</p>
+    <p class="small">M1: flying test. No game yet.</p>
   </main>
 
   <main id="live" hidden>
     <div id="view">
+      <canvas id="flight"></canvas>
       <canvas id="preview"></canvas>
       <div id="rec" hidden>
         <div id="rec-title"></div>
@@ -31,10 +32,11 @@
       </dl>
       <div class="feet"><span id="foot-l">Left foot ✗</span><span id="foot-r">Right foot ✗</span></div>
       <div id="warnings"></div>
+      <div id="totals"></div>
 
       <h2>Flap: wrist height <b id="wrist-value">–</b></h2>
       <div class="meter"><i id="wrist-band"></i><i id="wrist-mark" class="mark"></i></div>
-      <p class="small">Middle is shoulder height. Shaded is the glide band. A flap will need a drop of 0.4.</p>
+      <p class="small">Middle is shoulder height. Shaded is the glide band. A flap is a drop of 0.4.</p>
 
       <h2>Leg lift: <span id="leg-source">ankles</span> <b id="leg-value">–</b></h2>
       <div class="meter"><i id="leg-fill"></i><i id="leg-rearm" class="line dim"></i><i id="leg-trigger" class="line"></i></div>
@@ -42,9 +44,10 @@
 
       <h2>Recording</h2>
       <div id="take"></div>
+      <div id="result"></div>
       <p class="small"><kbd>1</kbd>–<kbd>7</kbd> pick · <kbd>C</kbd> adult / child · <kbd>R</kbd> record / stop</p>
 
-      <p class="small keys"><kbd>Q</kbd> model · <kbd>A</kbd> 16:9 / 4:3 · <kbd>D</kbd> hide panel · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> back</p>
+      <p class="small keys"><kbd>↑</kbd> flap · <kbd>↓</kbd> sink · <kbd>Space</kbd> poo · <kbd>V</kbd> swap views · <kbd>Q</kbd> model · <kbd>A</kbd> 16:9 / 4:3 · <kbd>D</kbd> hide panel · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> back</p>
     </aside>
   </main>
 

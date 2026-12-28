@@ -1,5 +1,5 @@
-// The raw movement signals from PLAN.md section 3. No detection yet (that is M1), just the numbers
-// the meters show. All distances are divided by torso length.
+// The raw movement signals from PLAN.md section 3. The detector and the meters
+// both read them. All distances are divided by torso length.
 import { LM, seen, type Landmark } from '../tracking/landmarks';
 
 export const THRESHOLDS = {
@@ -7,8 +7,19 @@ export const THRESHOLDS = {
   glideBand: 0.35,
   ankleLift: 0.25,
   ankleRearm: 0.12,
-  /** Not in the plan: a first guess, to be tuned in M1. */
+  cooldownMs: 350,
+  // Not in the plan: first guesses, to be tuned on real recordings.
   kneeLift: 0.15,
+  kneeRearm: 0.07,
+  /** "Roughly shoulder height": how high the wrists must have been for a downstroke to count. */
+  flapTop: -0.15,
+  flapWindowMs: 500,
+  /** The wrists must come back up this far before the next flap. */
+  flapRearm: 0.25,
+  /** Arms below sinkOn for sinkHoldMs sinks; above sinkOff glides again. */
+  sinkOn: -0.7,
+  sinkOff: -0.55,
+  sinkHoldMs: 300,
 };
 
 export interface Signals {
@@ -38,8 +49,9 @@ export function signals(lm: Landmark[] | null, aspect: number): Signals {
 
   const arms: number[] = [];
   for (const [wrist, elbow] of [[LM.wristL, LM.elbowL], [LM.wristR, LM.elbowR]]) {
-    const p = seen(lm[wrist]) ? lm[wrist] : seen(lm[elbow]) ? lm[elbow] : null;
-    if (p) arms.push((shoulderY - p[1]) / torso);
+    // an elbow moves about half as far as its wrist, so double it to keep the same scale
+    if (seen(lm[wrist])) arms.push((shoulderY - lm[wrist][1]) / torso);
+    else if (seen(lm[elbow])) arms.push((2 * (shoulderY - lm[elbow][1])) / torso);
   }
   const wristHeight = arms.length ? arms.reduce((a, b) => a + b, 0) / arms.length : null;
 
