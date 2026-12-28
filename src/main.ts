@@ -1,11 +1,11 @@
 import { Flight, STEP } from './game/flight';
-import { Game } from './game/game';
 import { Detector } from './gestures/detector';
 import { count, judge, type Count } from './gestures/replay';
 import { signals } from './gestures/signals';
 import type { InputEvent } from './input';
 import { drawFlight } from './render/flight';
-import { drawGame } from './render/game';
+import { drawSession } from './render/session';
+import { Session } from './session';
 import { setupMeters, updatePanel } from './render/panel';
 import { drawPreview } from './render/preview';
 import { download, Recorder, TAKES, type Who } from './tracking/recorder';
@@ -22,9 +22,11 @@ const flightCanvas = $<HTMLCanvasElement>('flight');
 
 type Screen = 'start' | 'game' | 'end' | 'tracking';
 let screen: Screen = 'start';
-let game = new Game();
-/** camera lag, adjusted with [ and ]; only the body controls have any (connected in M3) */
-let cameraLag = 150;
+/** camera lag, adjusted with [ and ]; only the body controls have any */
+let cameraLag = Number(localStorage.getItem('geoff.lag') ?? 150);
+let session = new Session(cameraLag / 1000);
+let inset = false;
+const picture = document.createElement('canvas');
 
 let flight = new Flight();
 let detector = new Detector(16 / 9);
@@ -48,6 +50,12 @@ function send(e: InputEvent) {
 }
 
 const tracker = new Tracker(video, (frame) => {
+  if (screen !== 'tracking') {
+    // the end card needs no tracking
+    if (screen === 'game') session.frame(frame, tracker.size.width / tracker.size.height);
+    drawPreview(picture, video, frame.landmarks);
+    return;
+  }
   const now = tracker.size.width / tracker.size.height;
   if (now !== aspect) detector = new Detector((aspect = now));
   detector.push(frame).forEach(send);
@@ -68,11 +76,14 @@ function show(next: Screen) {
 }
 
 function play() {
-  game = new Game();
+  session = new Session(cameraLag / 1000);
   show('game');
+  // does nothing if the camera is already running
+  void tracker.start();
 }
 
 function showEnd() {
+  const game = session.game;
   $('end-score').textContent = String(game.score);
   $('end-hits').textContent = String(game.hits);
   $('end-combo').textContent = String(game.bestStreak);
@@ -91,6 +102,7 @@ function startTracking() {
 function back() {
   recorder.stop();
   tracker.stop();
+  picture.width = 0;
   canvas.getContext('2d')!.clearRect(0, 0, canvas.width, canvas.height);
   show('start');
 }
@@ -105,7 +117,7 @@ function toggleRecording() {
 
 /** The keyboard drives whichever of the two is on screen. */
 function key(e: InputEvent) {
-  if (screen === 'game') game.apply(e);
+  if (screen === 'game') session.input(e);
   else if (screen === 'tracking') send(e);
 }
 
@@ -131,6 +143,11 @@ addEventListener('keydown', (e) => {
       return;
     case 'Enter':
       if (screen === 'start' || screen === 'end') play();
+      else if (screen === 'game') {
+        // with no camera there is nothing to check: go straight up
+        do session.skip();
+        while (tracker.state === 'error' && session.phase !== 'flying');
+      }
       else if (screen === 'tracking' && tracker.state === 'error') startTracking();
       return;
     case 'KeyT':
@@ -139,8 +156,15 @@ addEventListener('keydown', (e) => {
     case 'BracketLeft':
     case 'BracketRight':
       cameraLag = Math.max(0, cameraLag + (e.code === 'BracketLeft' ? -10 : 10));
-      $('lag').textContent = `Camera lag ${cameraLag} ms`;
+      localStorage.setItem('geoff.lag', String(cameraLag));
+      $('lag').textContent = `Camera lag ${cameraLag} ms (from your next go)`;
       return;
+    case 'KeyD':
+      if (screen === 'game') inset = !inset;
+      break;
+    case 'KeyQ':
+      if (screen === 'game') void tracker.cycleModel();
+      break;
   }
   if (screen !== 'tracking') return;
   const digit = Number(e.key);
@@ -176,9 +200,17 @@ function frame(now: number) {
   last = now;
   recorder.tick(now);
   if (screen === 'game' || screen === 'end') {
-    for (; owed >= STEP; owed -= STEP) game.step();
-    drawGame($<HTMLCanvasElement>('stage'), game);
-    if (screen === 'game' && game.state === 'done') showEnd();
+    for (; owed >= STEP; owed -= STEP) session.step();
+    const status =
+      tracker.state === 'error'
+        ? 'No camera. Press Enter to use the keys.'
+        : tracker.state === 'loading'
+          ? 'Waking up the camera…'
+          : inset
+            ? `${tracker.fps.toFixed(0)} fps · ${tracker.model}`
+            : '';
+    drawSession($<HTMLCanvasElement>('stage'), session, { picture, status, inset });
+    if (screen === 'game' && session.game.state === 'done') showEnd();
   } else if (screen === 'tracking') {
     for (; owed >= STEP; owed -= STEP) flight.step();
     drawFlight(flightCanvas, flight);

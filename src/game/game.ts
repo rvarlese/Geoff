@@ -84,6 +84,8 @@ export class Game {
   bonks = 0;
   wobbleUntil = 0;
   immuneUntil = 0;
+  /** the player is out of sight: hold Geoff level and let nothing hit him */
+  autopilot = false;
   /** seconds between the player moving and the game hearing of it; 0 for the keyboard */
   lag = 0;
   private landingFrom = 0;
@@ -167,10 +169,17 @@ export class Game {
       this.flight.y = this.landingFrom + (RULES.roof - this.landingFrom) * s * s * (3 - 2 * s);
       this.flight.vy = 0;
       if (s === 1) this.state = 'done';
-    } else this.flight.step(dt);
+    } else {
+      this.flight.step(dt);
+      if (this.autopilot) {
+        this.flight.y -= this.flight.vy * dt;
+        this.flight.vy = 0;
+      }
+    }
 
     this.fall(dt);
     if (this.state === 'flying') this.collide();
+    if (this.autopilot) this.immuneUntil = Math.max(this.immuneUntil, this.time + 0.5);
   }
 
   private effect(kind: Effect['kind'], world: number, y: number, text?: string) {
