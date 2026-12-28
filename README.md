@@ -4,6 +4,8 @@ A webcam-controlled game projected on a wall. See [PLAN.md](PLAN.md).
 
 **Now at M2:** the whole game in plain shapes, on the keyboard. Body controls join it in M3.
 
+The look is approved: `art/still-frame.png` is the reference for the M4 artwork.
+
 ## Run it
 
 Needs [Node.js](https://nodejs.org) 22 or newer, and Chrome.

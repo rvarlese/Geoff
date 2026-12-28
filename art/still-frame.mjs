@@ -1,4 +1,4 @@
-// The proposed look, as one still frame for approval (PLAN.md section 5). Not used by the game.
+// The approved look, as one still frame (PLAN.md section 5). Not used by the game.
 // node art/still-frame.mjs writes still-frame.svg and still-frame.png (1600×900). It needs Playwright.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
