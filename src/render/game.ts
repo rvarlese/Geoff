@@ -1,12 +1,12 @@
 // The postcard, in motion (see art/still-frame.png).
 import { DURATION } from '../game/course';
 import { FLIGHT } from '../game/flight';
-import { RULES, type Game } from '../game/game';
+import { RULES, TARGETS, type Game } from '../game/game';
 import { drawGeoff } from './art/geoff';
-import { YELLOW, bubble, words } from './art/paint';
+import { YELLOW, bubble, line, oval, shape, words } from './art/paint';
 import { drawIceCreamLady, drawSunbather } from './art/people';
 import { drawBunting, drawChips, drawDrop, drawFeather, drawLamppost, drawMarker, drawPoo, drawSplat } from './art/props';
-import { drawStroller } from './art/stroller';
+import { drawSausage, drawStroller } from './art/stroller';
 import { H, W, drawChipShop, drawPaper, drawTown } from './art/town';
 
 const X = (x: number) => x * W;
@@ -17,6 +17,8 @@ const REPLIES = {
   stroller: { say: 'Oi!!', w: 140, at: [-120, -250], tip: [-45, -188], size: 60 },
   sunbather: { say: 'Well, I never!', w: 290, at: [150, -210], tip: [50, -135], size: 46 },
   icecream: { say: 'My best hat!', w: 260, at: [200, -330], tip: [70, -215], size: 46 },
+  muncher: { say: 'Oi!!', w: 140, at: [-120, -270], tip: [-45, -200], size: 60 },
+  sausage: { say: 'Blimey!', w: 190, at: [160, -270], tip: [45, -200], size: 52 },
 };
 
 /** @param arms the player's wrist height, so that Geoff's wings copy them */
@@ -34,6 +36,8 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
   const shop = g.screenX(g.chipShop);
   if (shop < 1.3) drawChipShop(c, X(shop), Y(RULES.roof) + feet, ground);
 
+  // speech bubbles are drawn after Geoff, so that he never hides the words
+  const bubbles: (() => void)[] = [];
   for (const thing of g.things) {
     const { item } = thing;
     const x = g.itemX(item);
@@ -43,17 +47,49 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
     else if (item.type === 'chips') {
       if (!thing.done) drawChips(c, X(x), Y(RULES.chipY + Math.sin(g.time * 4 + item.at) * 0.006));
     } else {
-      const hitFor = thing.hitAt === undefined ? null : g.time - thing.hitAt;
+      // whichever happened to them last is what they are going on about
+      const { hitAt, robbedAt } = thing;
+      const since = Math.min(hitAt ?? Infinity, robbedAt ?? Infinity);
+      const hitFor = since === Infinity ? null : g.time - since;
       const time = g.time + item.at;
+      const splat = hitAt !== undefined;
+      const holds = robbedAt === undefined;
       if (item.kind === 'stroller') drawStroller(c, X(x), ground, time, hitFor);
+      else if (item.kind === 'muncher') drawStroller(c, X(x), ground, time, hitFor, { splat, holds: holds ? 'chips' : null });
+      else if (item.kind === 'sausage')
+        drawStroller(c, X(x), ground, hitFor === null ? 0 : time, hitFor, { splat, holds: holds ? 'sausage' : null, cap: true });
       else if (item.kind === 'sunbather') drawSunbather(c, X(x), ground, time, hitFor);
-      else drawIceCreamLady(c, X(x), ground, time, hitFor, !!thing.cone);
-      if (hitFor !== null && hitFor < 1.6) {
+      else drawIceCreamLady(c, X(x), ground, time, hitFor, !!thing.cone, splat, holds);
+
+      const latest = Math.max(hitAt ?? -Infinity, robbedAt ?? -Infinity);
+      if (g.time - latest < 1.6) {
         const r = REPLIES[item.kind];
-        const say = thing.cone ? 'Not the flake!' : r.say;
-        bubble(c, X(x) + r.at[0], ground + r.at[1], r.w, 70, X(x) + r.tip[0], ground + r.tip[1], say, r.size);
+        const robbed = latest === robbedAt;
+        const say = robbed ? TARGETS[item.kind].food!.says : thing.cone ? 'Not the flake!' : r.say;
+        const w = robbed ? Math.max(r.w, say.length * 22) : r.w;
+        const size = robbed ? 46 : r.size;
+        // a robbed person has Geoff right over them, so they shout past his beak
+        const [dx, dy] = robbed ? [330, -250] : r.at;
+        const [tipX, tipY] = robbed ? [60, -150] : r.tip;
+        bubbles.push(() => bubble(c, X(x) + dx, ground + dy, w, 70, X(x) + tipX, ground + tipY, say, size));
       }
     }
+  }
+
+  // the warning: a ring that closes on the next person, then shouts
+  const next = g.countdown();
+  if (next && next.thing.item.type === 'target') {
+    const x = X(g.itemX(next.thing.item));
+    const y = ground - 100;
+    const r = next.now ? 118 + Math.sin(g.time * 24) * 8 : 118 + (next.eta / RULES.warn) * 110;
+    const colour = next.now ? '#ff5a46' : YELLOW;
+    c.save();
+    c.translate(x, y);
+    c.scale(r / 100, r / 100);
+    line(c, oval(0, 0, 100, 100), next.now ? 14 : 10);
+    line(c, oval(0, 0, 100, 100), next.now ? 8 : 5, colour);
+    c.restore();
+    words(c, next.now ? 'NOW!' : String(Math.ceil(next.eta / (RULES.warn / 3))), x, y - r - 14, next.now ? 72 : 56, colour);
   }
 
   for (const e of g.effects) {
@@ -88,9 +124,25 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
     faded: g.time < g.immuneUntil && !g.autopilot && Math.floor(g.time * 12) % 2 === 1,
   });
 
+  if (g.loot && g.time - g.loot.at < 1.2) {
+    // in his beak
+    c.save();
+    c.translate(X(FLIGHT.x) + 88, Y(drawnY) - 8);
+    c.scale(0.7, 0.7);
+    if (g.loot.kind === 'muncher') drawChips(c, 0, 0);
+    else if (g.loot.kind === 'sausage') drawSausage(c);
+    else {
+      shape(c, 'M-12-6L14-6L1 40Z', '#d99a4e', 5);
+      shape(c, oval(1, -18, 18), '#f5b8c4', 5);
+    }
+    c.restore();
+  }
+
+  for (const draw of bubbles) draw();
+
   for (const e of g.effects) {
     const age = g.time - e.born;
-    if (e.kind === 'shout') words(c, e.text!, X(FLIGHT.x + 0.05) + 40, Y(e.y) - age * 50, 46);
+    if (e.kind === 'shout') words(c, e.text!, X(FLIGHT.x + 0.05) + (e.text!.startsWith('Double') ? 160 : 40), Y(e.y) - age * 50, 46);
     else if (e.kind === 'caption') {
       // only the points: the words are in the bubble
       words(c, e.text!.slice(e.text!.lastIndexOf('+')), X(g.screenX(e.world)), Y(e.y) - 70 - age * 80, 52, YELLOW);

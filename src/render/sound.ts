@@ -37,9 +37,17 @@ export class Sound {
     return this.muted;
   }
 
-  play({ name, length }: Noise) {
+  play({ name, length, count }: Noise) {
     const t = this.ac.currentTime;
     switch (name) {
+      case 'tick':
+        // higher as the moment comes
+        return this.tone(t, 0.09, 'square', 520 + (3 - (count ?? 3)) * 130, 520 + (3 - (count ?? 3)) * 130, 0.12);
+      case 'now':
+        return this.tone(t, 0.3, 'square', 1040, 1040, 0.16);
+      case 'snatch':
+        for (let i = 0; i < 3; i++) this.rush(t + i * 0.06, 0.05, 3400, 1600, 0.6);
+        return this.tone(t, 0.18, 'sine', 400, 900, 0.25);
       case 'flap':
         return this.rush(t, 0.16, 500, 180, 0.5);
       case 'drop':

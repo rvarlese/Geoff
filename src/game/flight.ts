@@ -6,9 +6,10 @@ export const STEP = 1 / 60;
 
 export const FLIGHT = {
   gravity: 0.9,
-  flapSpeed: 0.4,
+  flapSpeed: 0.44,
   glideSink: 0.1,
   armsDownSink: 0.45,
+  swoopKick: 0.25,
   floor: 0.2,
   ceiling: 0.95,
   softEdge: 0.06,
@@ -34,7 +35,11 @@ export class Flight {
 
   apply(e: InputEvent) {
     if (e.type === 'flap') this.vy = FLIGHT.flapSpeed * e.strength;
-    else if (e.type === 'sink') this.sinking = e.on;
+    else if (e.type === 'sink') {
+      // a swoop starts at once: dropping the arms looks like a flap until they stay down
+      if (e.on && !this.sinking) this.vy = Math.min(this.vy, -FLIGHT.swoopKick);
+      this.sinking = e.on;
+    }
     else this.poos.push({ x: FLIGHT.x, y: this.y, vy: 0, landed: false });
   }
 

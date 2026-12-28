@@ -73,7 +73,7 @@ export function drawSunbather(c: Ctx, x: number, y: number, time: number, hitFor
 }
 
 /** Lost in her cornet until it goes wrong: then the hat leaves and the eyes pop. */
-export function drawIceCreamLady(c: Ctx, x: number, y: number, time: number, hitFor: number | null, cone: boolean) {
+export function drawIceCreamLady(c: Ctx, x: number, y: number, time: number, hitFor: number | null, cone: boolean, splatted = true, holds = true) {
   const shocked = hitFor !== null;
   const lick = shocked ? 0 : Math.max(0, Math.sin(time * 4));
   c.save();
@@ -93,12 +93,14 @@ export function drawIceCreamLady(c: Ctx, x: number, y: number, time: number, hit
     5,
   );
 
-  // the cornet, held where the bonus is scored
+  // the cornet, held where the bonus is scored, until Geoff has it
+  if (holds) {
   shape(c, 'M-90-164L-62-164L-76-104Z', '#d99a4e', 5);
   line(c, 'M-86-152l20 14M-68-152l-14 18', 2);
   shape(c, 'M-96-166Q-100-190-80-192Q-82-214-66-208Q-48-192-58-180Q-50-164-64-164Z', '#f5b8c4', 5);
   line(c, 'M-66-206l12-24', 7, '#6b4030');
-  if (shocked && cone) splat(c, -76, -194, 0.9);
+    if (shocked && cone) splat(c, -76, -194, 0.9);
+  }
 
   shape(c, oval(-2, -198, 40), SKIN, 6);
   shape(c, oval(-8, -190, 11), ROSE, 3, 2);
@@ -123,7 +125,7 @@ export function drawIceCreamLady(c: Ctx, x: number, y: number, time: number, hit
   shape(c, 'M-78-228Q-42-250-2-250Q42-250 76-226Q38-216-2-222Q-46-214-78-228Z', YELLOW, 6);
   shape(c, 'M-40-232Q-38-280 0-280Q38-280 36-234Q-2-222-40-232Z', YELLOW, 6);
   line(c, 'M-38-242Q-2-232 35-244', 11, RED);
-  if (shocked && !cone) splat(c, 0, -274);
+  if (shocked && splatted && !cone) splat(c, 0, -274);
   c.restore();
   c.restore();
 }

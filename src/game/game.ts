@@ -11,6 +11,17 @@ export const RULES = {
   immune: 1.5,
   /** hits are this much wider than the target */
   generous: 1.3,
+  /** no one is narrower than this, so there is about a third of a second to lift a leg */
+  minHalf: 0.042,
+  /** a person's food is taken by passing this low, this close to their hand */
+  snatchY: 0.28,
+  snatchHalf: 0.035,
+  snatchPoints: 150,
+  snatchFill: 1,
+  /** for doing both to the same person */
+  bothBonus: 100,
+  /** seconds of warning before the moment to let go, and between beeps */
+  warn: 1.5,
   /** release heights at which a hit scores x2 and x3 */
   middle: 0.45,
   high: 0.68,
@@ -23,10 +34,22 @@ export const RULES = {
   roof: 0.34,
 };
 
-export const TARGETS: Record<TargetKind, { half: number; height: number; speed: number; points: number; says: string }> = {
+interface Target {
+  half: number;
+  height: number;
+  speed: number;
+  points: number;
+  says: string;
+  /** something to steal, `dx` from their feet, and what they say about it */
+  food?: { dx: number; says: string };
+}
+
+export const TARGETS: Record<TargetKind, Target> = {
   stroller: { half: 0.022, height: 0.2, speed: -0.03, points: 100, says: 'Oi!' },
   sunbather: { half: 0.055, height: 0.14, speed: 0, points: 50, says: 'Well, I never!' },
-  icecream: { half: 0.022, height: 0.2, speed: 0, points: 150, says: 'My best hat!' },
+  icecream: { half: 0.022, height: 0.2, speed: 0, points: 150, says: 'My best hat!', food: { dx: -0.038, says: 'My ice cream!' } },
+  muncher: { half: 0.022, height: 0.2, speed: -0.03, points: 100, says: 'Oi!', food: { dx: -0.042, says: 'Me chips!' } },
+  sausage: { half: 0.022, height: 0.2, speed: 0, points: 150, says: 'Blimey!', food: { dx: -0.042, says: "That's my sausage!" } },
 };
 export const CONE = { dx: -0.038, half: 0.011, points: 300 };
 
@@ -37,6 +60,8 @@ const RANKS: [number, string][] = [
   [500, 'Harbour Nuisance'],
   [0, 'Harmless Pigeon'],
 ];
+
+const cry = (who: TargetKind) => (who === 'sunbather' ? 'hmph' : who === 'icecream' ? 'gasp' : 'oi');
 
 /** How far the town has scrolled after t seconds: 0.22 W/s rising to 0.28. */
 export function distanceAt(t: number) {
@@ -52,6 +77,10 @@ export interface Thing {
   hitAt?: number;
   /** the hit was on the cornet */
   cone?: boolean;
+  /** their food has been taken */
+  robbedAt?: number;
+  /** the last warning beep given, 3 then 2 then 1 then 0 */
+  beeped?: number;
 }
 
 export interface Drop {
@@ -64,8 +93,10 @@ export interface Drop {
 
 /** Something to be heard. `length` is how long a falling poo whistles. */
 export interface Noise {
-  name: 'flap' | 'drop' | 'splat' | 'oi' | 'hmph' | 'gasp' | 'bonk' | 'chips' | 'parp' | 'squawk';
+  name: 'flap' | 'drop' | 'splat' | 'oi' | 'hmph' | 'gasp' | 'bonk' | 'chips' | 'parp' | 'squawk' | 'tick' | 'now' | 'snatch';
   length?: number;
+  /** 3, 2, 1 for a warning beep */
+  count?: number;
 }
 
 /** A splat, a caption over a person, a shout that stays with Geoff, or a puff of feathers. */
@@ -93,6 +124,9 @@ export class Game {
   streak = 0;
   bestStreak = 0;
   bonks = 0;
+  steals = 0;
+  /** what Geoff has just pinched, so that it can be seen in his beak */
+  loot: { kind: TargetKind; at: number } | null = null;
   pooedAt = -Infinity;
   /** waiting to be played; whoever plays them empties it */
   noises: Noise[] = [];
@@ -174,6 +208,39 @@ export class Game {
     return { x, onTarget };
   }
 
+  /** How close the moment to let go is, for the next person coming into range. */
+  countdown() {
+    if (this.state !== 'flying' || this.tank === 0 || this.autopilot) return null;
+    const land = this.time + this.lag + fallTime(this.flight.y);
+    let next: { thing: Thing; eta: number; now: boolean } | null = null;
+    for (const thing of this.things) {
+      const { item } = thing;
+      if (thing.done || item.type !== 'target') continue;
+      const half = this.hitHalf(item.kind);
+      // how far past the landing spot they will be, and how fast that closes
+      const ahead = this.itemX(item, land) - FLIGHT.x;
+      const closing = FLIGHT.scroll + 0.001 * land - TARGETS[item.kind].speed;
+      const eta = Math.max(0, (ahead - half) / closing);
+      if (ahead < -half || eta > RULES.warn) continue;
+      if (!next || eta < next.eta) next = { thing, eta, now: eta === 0 };
+    }
+    return next;
+  }
+
+  private hitHalf(kind: TargetKind) {
+    return Math.max(RULES.minHalf, TARGETS[kind].half * RULES.generous);
+  }
+
+  private warn() {
+    const next = this.countdown();
+    if (!next) return;
+    const count = next.now ? 0 : Math.ceil(next.eta / (RULES.warn / 3));
+    // once each, even if a change of height moves the moment back
+    if (count >= (next.thing.beeped ?? 4)) return;
+    next.thing.beeped = count;
+    this.noises.push(count ? { name: 'tick', count } : { name: 'now' });
+  }
+
   step(dt = STEP) {
     if (this.state === 'done') return;
     this.time += dt;
@@ -199,7 +266,10 @@ export class Game {
     }
 
     this.fall(dt);
-    if (this.state === 'flying') this.collide();
+    if (this.state === 'flying') {
+      this.collide();
+      this.warn();
+    }
     if (this.autopilot) this.immuneUntil = Math.max(this.immuneUntil, this.time + 0.5);
   }
 
@@ -214,9 +284,9 @@ export class Game {
       if (thing.done || item.type !== 'target') continue;
       const spec = TARGETS[item.kind];
       const at = this.itemX(item, landAt);
-      if (item.kind === 'icecream' && Math.abs(x - (at + CONE.dx)) <= CONE.half * RULES.generous)
+      if (item.kind === 'icecream' && thing.robbedAt === undefined && Math.abs(x - (at + CONE.dx)) <= CONE.half * RULES.generous)
         return { thing, spec, cone: true };
-      if (Math.abs(x - at) <= spec.half * RULES.generous) return { thing, spec, cone: false };
+      if (Math.abs(x - at) <= this.hitHalf(item.kind)) return { thing, spec, cone: false };
     }
     return null;
   }
@@ -239,9 +309,10 @@ export class Game {
         const points = Math.round(base * drop.multiplier * combo);
         this.score += points;
         const world = this.distance;
-        this.noises.push({ name: 'splat' }, { name: who === 'stroller' ? 'oi' : who === 'sunbather' ? 'hmph' : 'gasp' });
+        this.noises.push({ name: 'splat' }, { name: cry(who) });
         this.effect('splat', world, found.spec.height, undefined, who);
         this.effect('caption', world, found.spec.height + 0.07, `${found.cone ? 'Not the flake!' : found.spec.says}  +${points}`, who);
+        if (found.thing.robbedAt !== undefined) this.bonus(world, found.spec.height);
         return false;
       }
       if (drop.y > FLIGHT.ground) return true;
@@ -252,11 +323,35 @@ export class Game {
     });
   }
 
+  private snatch(thing: Thing, kind: TargetKind) {
+    const { food, height } = TARGETS[kind];
+    if (!food || thing.robbedAt !== undefined || this.wobbling || this.autopilot) return;
+    if (this.flight.y > RULES.snatchY) return;
+    if (Math.abs(this.itemX(thing.item) + food.dx - FLIGHT.x) > RULES.snatchHalf) return;
+    thing.robbedAt = this.time;
+    this.steals++;
+    this.loot = { kind, at: this.time };
+    this.tank = Math.min(RULES.tank, this.tank + RULES.snatchFill);
+    this.score += RULES.snatchPoints;
+    this.noises.push({ name: 'snatch' }, { name: cry(kind) });
+    this.effect('caption', this.distance, height + 0.07, `${food.says}  +${RULES.snatchPoints}`, kind);
+    if (thing.done) this.bonus(this.distance, height);
+  }
+
+  private bonus(world: number, height: number) {
+    this.score += RULES.bothBonus;
+    this.effect('shout', world, height + 0.2, `Double trouble! +${RULES.bothBonus}`);
+  }
+
   private collide() {
     const y = this.flight.y;
     for (const thing of this.things) {
       const { item } = thing;
-      if (thing.done || item.type === 'target') continue;
+      if (item.type === 'target') {
+        this.snatch(thing, item.kind);
+        continue;
+      }
+      if (thing.done) continue;
       const dx = Math.abs(this.itemX(item) - FLIGHT.x);
       if (item.type === 'chips') {
         if (dx < 0.035 && Math.abs(y - RULES.chipY) < 0.075) {

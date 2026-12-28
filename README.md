@@ -50,3 +50,10 @@ npm test
 Put recordings in `recordings/` and the tests also play each one back through the detector and print
 its counts. Thresholds are in `src/gestures/signals.ts`. The course is in `src/game/course.ts` and the
 rules are at the top of `src/game/game.ts`.
+
+## Changed since PLAN.md
+Agreed after playing it. Where these differ from the plan, these win.
+- A countdown ring, three beeps and "NOW!" warn when to lift a leg. Narrow targets are wider, giving about a third of a second.
+- Each flap lifts more (0.44 H/s, was 0.40), lampposts are lower (0.32 to 0.40 H), and a swoop starts downwards at once.
+- Geoff can swoop through someone's hand to steal an ice cream, chips or a sausage: 150 points and one poo back.
+  Doing that and pooing on the same person pays 100 more.

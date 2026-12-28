@@ -7,6 +7,7 @@ import { signals } from './gestures/signals';
 import type { InputEvent } from './input';
 import { drawFlight } from './render/flight';
 import { drawGeoff } from './render/art/geoff';
+import { drawMoves } from './render/moves';
 import { drawSession } from './render/session';
 import { Sound } from './render/sound';
 import { Session } from './session';
@@ -210,6 +211,7 @@ function frame(now: number) {
   owed = Math.min(0.25, owed + (now - last) / 1000);
   last = now;
   recorder.tick(now);
+  if (screen === 'start') drawMoves(moves, now / 1000);
   if (screen === 'game' || screen === 'end') {
     for (; owed >= STEP; owed -= STEP) session.step();
     const status =
@@ -252,6 +254,7 @@ for (const id of ['title-geoff', 'stamp-geoff']) {
   const c = $<HTMLCanvasElement>(id).getContext('2d')!;
   drawGeoff(c, 150, 130, { wing: 0.8, tank: 5 });
 }
+const moves = [...document.querySelectorAll<HTMLCanvasElement>('#moves canvas')];
 setupMeters();
 show('start');
 requestAnimationFrame(frame);
