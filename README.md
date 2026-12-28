@@ -13,7 +13,9 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 in Chrome. press Enter and allow the camera. The first run downloads the pose model, so it needs internet.
+Open http://localhost:5173 in Chrome and press Enter to play with the keyboard. Press T on the start
+screen for the camera tracking test; allow the camera. Its first run downloads the pose model, so it
+needs internet. The keys below from V down belong to that test.
 
 ## Keys
 

@@ -3,3 +3,4 @@ dist/
 public/mediapipe/
 # Movement recordings stay local: this repository is public.
 recordings/*.jsonl
+art/*.svg
