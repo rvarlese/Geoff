@@ -34,18 +34,25 @@ function airborne() {
   p.show(1.5, () => ({}));
   p.show(4, flaps(0.6));
   p.show(3, lift(0.4));
+  p.s.skip(); // high
+  p.s.skip(); // swoop
   p.show(2, () => ({}));
   return p;
 }
 
 describe('pre-flight check', () => {
-  it('goes stand, flap, leg, off', () => {
+  it('goes stand, flap, low poo, high poo, swoop, off', () => {
     const { s, show } = player();
     show(1.5, () => ({}));
     expect(s.phase).toBe('flap');
     show(4, flaps(0.6));
     expect(s.phase).toBe('leg');
     show(3, lift(0.4));
+    expect(s.phase).toBe('high');
+    show(4, flaps(0.6));
+    show(3, lift(0.4));
+    expect(s.phase).toBe('swoop');
+    show(5, () => ({ wrist: -1 }));
     show(2, () => ({}));
     expect(s.phase).toBe('flying');
     expect(s.game.tank).toBe(5); // the practice poo is free
@@ -65,9 +72,27 @@ describe('pre-flight check', () => {
 
   it('keeps the plan\'s thresholds for steps that are skipped', () => {
     const s = new Session();
-    s.skip(); s.skip(); s.skip(); s.skip();
+    for (let i = 0; i < 6; i++) s.skip();
     expect(s.phase).toBe('flying');
     expect(s.tune).toEqual({ flapDrop: 0.4, ankleLift: 0.25 });
+  });
+
+  it('asks for more height until the big poo has been done', () => {
+    const s = new Session();
+    for (let i = 0; i < 3; i++) s.skip();
+    const run = (seconds: number) => { for (let i = 0; i < seconds / STEP; i++) s.step(STEP); };
+    s.input({ type: 'poo' });
+    run(2);
+    expect(s.phase).toBe('high');
+    expect(s.tooLow).not.toBeNull();
+    for (let i = 0; i < 4; i++) s.input({ type: 'flap', strength: 1 });
+    run(1);
+    s.input({ type: 'poo' });
+    run(2.5);
+    expect(s.phase).toBe('swoop');
+    s.input({ type: 'sink', on: true });
+    run(3);
+    expect(s.phase).toBe('go');
   });
 
   it('says what to change', () => {
@@ -114,7 +139,7 @@ describe('losing the player', () => {
 
   it('never pauses a keyboard player', () => {
     const s = new Session();
-    s.skip(); s.skip(); s.skip(); s.skip();
+    for (let i = 0; i < 6; i++) s.skip();
     for (let i = 0; i < 600; i++) s.step(STEP);
     expect(s.paused).toBe(false);
   });

@@ -11,4 +11,14 @@ describe('what there is to hear', () => {
     for (let i = 0; i < 2 / STEP; i++) g.step();
     expect(g.noises.map((n) => n.name).filter((n) => n !== 'tick' && n !== 'now')).toEqual(['flap', 'drop', 'splat', 'oi']);
   });
+
+  it('has Geoff squawk now and then, and children giggle, then cry', () => {
+    const g = new Game([{ type: 'target', at: 6, kind: 'kid' }]);
+    while (g.time < 6.5) { g.flight.y = 0.22; g.flight.vy = 0; g.step(); }
+    const names = g.noises.map((n) => n.name);
+    expect(names.filter((n) => n === 'giggle')).toHaveLength(1);
+    expect(names).toContain('cry');
+    while (g.time < 30) g.step();
+    expect(g.noises.filter((n) => n.name === 'brawk').length).toBeGreaterThanOrEqual(2);
+  });
 });

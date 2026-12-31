@@ -68,7 +68,7 @@ describe('high scores', () => {
 describe('the end of a run', () => {
   it('does not ask where Geoff has gone once it is over', () => {
     const s = new Session();
-    for (let i = 0; i < 4; i++) s.skip();
+    for (let i = 0; i < 6; i++) s.skip();
     s.game.state = 'done';
     // as though the camera had been watching until now
     Object.assign(s, { body: true });

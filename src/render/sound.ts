@@ -50,6 +50,18 @@ export class Sound {
   play({ name, length, count }: Noise) {
     const t = this.ac.currentTime;
     switch (name) {
+      case 'brawk':
+        this.rush(t, 0.12, 2500, 1200, 0.5);
+        this.voice(t, 0.14, 650, 1000, [[1500, 1500], [2900, 2900]], 0.8);
+        return this.voice(t + 0.15, 0.45, 1050, 430, [[1900, 900], [3200, 2000]], 0.9, 38);
+      case 'giggle':
+        for (let i = 0; i < 5; i++)
+          this.voice(t + i * 0.11, 0.07, 640 - i * 30, 560 - i * 30, [[900, 800], [2600, 2400]]);
+        return;
+      case 'cry':
+        // two long wobbly wails
+        this.voice(t, 0.5, 480, 600, [[800, 900], [1700, 1400]], 0.55, 7);
+        return this.voice(t + 0.6, 0.8, 620, 380, [[900, 700], [1500, 1100]], 0.55, 7);
       case 'tick':
         // higher as the moment comes
         return this.tone(t, 0.09, 'square', 520 + (3 - (count ?? 3)) * 130, 520 + (3 - (count ?? 3)) * 130, 0.12);
@@ -162,12 +174,21 @@ export class Sound {
   }
 
   /** a buzzing throat through two mouth shapes, which is near enough to a cartoon shout */
-  private voice(t: number, length: number, from: number, to: number, mouths: number[][]) {
+  private voice(t: number, length: number, from: number, to: number, mouths: number[][], level = 0.55, wobble = 0) {
     const throat = this.ac.createOscillator();
     throat.type = 'sawtooth';
     throat.frequency.setValueAtTime(from, t);
     throat.frequency.linearRampToValueAtTime(to, t + length);
-    const loud = this.envelope(t, length, 0.55);
+    if (wobble) {
+      const lfo = this.ac.createOscillator();
+      lfo.frequency.value = wobble;
+      const depth = this.ac.createGain();
+      depth.gain.value = from * 0.06;
+      lfo.connect(depth).connect(throat.frequency);
+      lfo.start(t);
+      lfo.stop(t + length);
+    }
+    const loud = this.envelope(t, length, level);
     for (const [start, end] of mouths) {
       const f = this.ac.createBiquadFilter();
       f.type = 'bandpass';

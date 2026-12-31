@@ -10,10 +10,10 @@ kbd { background: rgba(255, 255, 255, .16); border-radius: .3em; padding: 0 .4em
 #start { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
   font-family: 'Caveat Brush', system-ui, sans-serif; font-size: 4vh; background: linear-gradient(#0c7f9c, #2aaeb2 75%, #f2c88f);
   border: 2vh solid #f6ead0; outline: .4vh solid #1d1430; outline-offset: -2.4vh; }
-#moves { display: flex; gap: 2vw; list-style: none; margin: 2vh 0; padding: 0; }
+#moves { display: flex; gap: 1.2vw; list-style: none; margin: 2vh 0; padding: 0; }
 #moves li { display: flex; flex-direction: column; align-items: center; background: #f6ead0; color: #1d1430; border: .5vh solid #1d1430; border-radius: 1.5vh; padding: 1vh 1vw 1.5vh; font-size: 3vh; box-shadow: .8vh .8vh 0 rgba(29,20,48,.35); }
 #moves b { font: 400 4.5vh 'Luckiest Guy', system-ui, sans-serif; }
-#moves canvas { width: min(20vw, 30vh); background: #2aaeb2; border-radius: 1vh; }
+#moves canvas { width: min(16vw, 28vh); background: #2aaeb2; border-radius: 1vh; }
 #start h1 { font: 400 7vw 'Luckiest Guy', system-ui, sans-serif; margin: 0; color: #f6ead0; -webkit-text-stroke: 1.2vw #1d1430; paint-order: stroke fill; }
 #start p { margin: 1vh; }
 #start .small { font-size: 3vh; opacity: 1; }

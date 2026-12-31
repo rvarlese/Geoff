@@ -63,6 +63,9 @@ Agreed after playing it. Where these differ from the plan, these win.
 - Each flap lifts more (0.44 H/s, was 0.40), and a swoop starts downwards at once.
 - **No lampposts or bunting, so no bonks.** Height is rewarded instead: from low one blob falls, from the middle three,
   from high five, reaching further each time. Everyone caught scores, plus 100 for each extra person.
+- The warm-up now practises a low poo, a high one and a swoop for chips, and the title cards show the same.
+- Geoff shouts "BRAWKK!" every 7 to 12 seconds. Children giggle when they see him, and cry when hit or robbed of
+  their ice cream.
 - A family of three, a pram (the hood takes the hit) and an old lady with a handbag.
 - Geoff can swoop through someone's hand to steal an ice cream, chips or a sausage: 150 points and one poo back.
   Doing that and pooing on the same person pays 100 more.

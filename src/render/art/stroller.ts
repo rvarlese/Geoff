@@ -11,7 +11,9 @@ export interface Look {
   /** he is wearing the evidence */
   splat?: boolean;
   /** food held up in front of him, until Geoff has it */
-  holds?: 'chips' | 'sausage' | null;
+  holds?: 'chips' | 'sausage' | 'icecream' | null;
+  /** a child sobs where a grown-up shakes a fist */
+  crying?: boolean;
   /** the sausage man wears a flat cap, the umbrella man a bowler, the Mayor a topper */
   hat?: 'hanky' | 'cap' | 'bowler' | 'top';
   shirt?: string;
@@ -36,6 +38,7 @@ export function drawSausage(c: Ctx) {
  * @param hitFor seconds since he was hit, or null while he is enjoying his stroll
  */
 export function drawStroller(c: Ctx, x: number, y: number, time: number, hitFor: number | null, look: Look = { splat: true }) {
+  const sobbing = !!look.crying && hitFor !== null;
   const angry = hitFor !== null;
   const hat = look.hat ?? 'hanky';
   const shirt = look.shirt ?? SHIRT;
@@ -57,7 +60,7 @@ export function drawStroller(c: Ctx, x: number, y: number, time: number, hitFor:
   shape(c, 'M-58-158Q-4-184 52-158Q66-116 46-76Q-2-60-50-76Q-70-116-58-158Z', shirt, 6);
   if (hat === 'hanky') line(c, 'M-30-164L-24-74M28-164L22-74', 8, RED);
 
-  if (angry) {
+  if (angry && !sobbing) {
     // shaking fist
     c.save();
     c.translate(46, -150);
@@ -80,7 +83,15 @@ export function drawStroller(c: Ctx, x: number, y: number, time: number, hitFor:
   // head
   shape(c, oval(-4, -214, 48), SKIN, 6);
   shape(c, oval(-4, -204, 15), ROSE, 4, 2);
-  if (angry) {
+  if (sobbing) {
+    line(c, 'M-34-232l20 8-20 8M26-232l-20 8 20 8', 6);
+    shape(c, oval(-4, -176, 17, 20), '#6d1f26', 5, 0);
+    for (const side of [-1, 1])
+      for (let i = 0; i < 3; i++) {
+        const fall = (time * 1.8 + i / 3) % 1;
+        shape(c, oval(Math.round(-4 + side * (30 + fall * 34)), Math.round(-214 + fall * fall * 110), 7, 10), '#9fe3ff', 3, 0);
+      }
+  } else if (angry) {
     line(c, 'M-36-240L-14-228M28-240L6-228', 7);
     shape(c, 'M-30-184Q-4-198 22-184Q12-160-4-160Q-22-160-30-184Z', '#6d1f26', 4);
     line(c, 'M-22-183Q-4-190 14-183', 5, CREAM);
@@ -88,8 +99,10 @@ export function drawStroller(c: Ctx, x: number, y: number, time: number, hitFor:
     line(c, 'M-32-236q12-8 22-1M2-237q11-7 22 1', 5);
     line(c, 'M-18-178q14 9 28 0', 4);
   }
-  flat(c, oval(-20, -221, 5), INK);
-  flat(c, oval(12, -221, 5), INK);
+  if (!sobbing) {
+    flat(c, oval(-20, -221, 5), INK);
+    flat(c, oval(12, -221, 5), INK);
+  }
   shape(c, 'M-38-188q20-12 34-2q14-10 34 2q-18 8-34 2q-16 6-34-2Z', '#8a5a3c', 3, 1);
 
   if (hat === 'cap') {
@@ -139,7 +152,12 @@ export function drawStroller(c: Ctx, x: number, y: number, time: number, hitFor:
     c.save();
     c.translate(-94, -168);
     if (look.holds === 'chips') drawChips(c, 0, -14);
-    else drawSausage(c);
+    else if (look.holds === 'sausage') drawSausage(c);
+    else {
+      shape(c, 'M-20-30L20-30L2 30Z', '#d99a4e', 5);
+      shape(c, oval(0, -46, 27), '#f5b8c4', 5);
+      shape(c, oval(4, -76, 18), '#fff3d6', 5);
+    }
     c.restore();
     shape(c, oval(-92, -154, 14), SKIN, 5);
   }

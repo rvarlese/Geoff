@@ -22,7 +22,7 @@ const REPLIES = {
   umbrella: { say: 'How very dare you!', w: 340, at: [220, -270], tip: [45, -200], size: 44 },
   mayor: { say: 'Outrageous!', w: 270, at: [210, -330], tip: [60, -255], size: 52 },
   dad: { say: 'Steady on!', w: 220, at: [-150, -270], tip: [-40, -200], size: 44 },
-  kid: { say: 'Eww!', w: 130, at: [10, -410], tip: [0, -160], size: 48 },
+  kid: { say: 'Waaah!', w: 170, at: [10, -410], tip: [0, -160], size: 48 },
   mum: { say: 'My perm!', w: 210, at: [170, -300], tip: [40, -200], size: 44 },
   pram: { say: 'Not the pram!', w: 280, at: [200, -280], tip: [70, -210], size: 46 },
   granny: { say: 'You little devil!', w: 320, at: [220, -270], tip: [45, -190], size: 44 },
@@ -79,7 +79,16 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
       else if (item.kind === 'dad')
         drawStroller(c, X(x), ground, hitFor === null ? 0 : time, hitFor, { splat, hat: 'cap', shirt: '#d98a6a', trousers: '#4a5a8a' });
       else if (item.kind === 'kid')
-        drawStroller(c, X(x), ground, hitFor === null ? 0 : time, hitFor, { splat, size: 0.62, hat: 'cap', shirt: YELLOW, trousers: '#b8433a' });
+      {
+        // bouncing with glee until something happens
+        const glee = hitFor === null && thing.giggledAt !== undefined ? Math.abs(Math.sin(time * 11)) * 12 : 0;
+        const look = { splat, holds: holds ? ('icecream' as const) : null, crying: true, size: 0.62, hat: 'cap' as const };
+        drawStroller(c, X(x), ground - glee, hitFor === null ? 0 : time, hitFor, { ...look, shirt: YELLOW, trousers: '#b8433a' });
+        if (hitFor === null && thing.giggledAt !== undefined && g.time - thing.giggledAt < 1.2) {
+          const at = X(x);
+          bubbles.push(() => bubble(c, at + 110, ground - 230, 180, 60, at + 30, ground - 160, 'Tee hee!', 40));
+        }
+      }
       else if (item.kind === 'mum') drawMum(c, X(x), ground, hitFor, splat);
       else if (item.kind === 'granny') drawGranny(c, X(x), ground, time, hitFor);
       else if (item.kind === 'pram')
@@ -90,14 +99,15 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
       else drawIceCreamLady(c, X(x), ground, time, hitFor, !!thing.cone, splat, holds);
 
       const latest = Math.max(hitAt ?? -Infinity, robbedAt ?? -Infinity);
-      if (g.time - latest < 1.6) {
+      // nobody speaks from off the screen
+      if (g.time - latest < 1.6 && x > 0) {
         const r = REPLIES[item.kind];
         const robbed = latest === robbedAt;
         const say = robbed ? TARGETS[item.kind].food!.says : thing.cone ? 'Not the flake!' : r.say;
         const w = robbed ? Math.max(r.w, say.length * 22) : r.w;
         const size = robbed ? 46 : r.size;
         // a robbed person has Geoff right over them, so they shout past his beak
-        const [dx, dy] = robbed ? [330, -250] : r.at;
+        const [dx, dy] = robbed ? [420, -230] : r.at;
         const [tipX, tipY] = robbed ? [60, -150] : r.tip;
         // kept on the screen as its speaker slides off to the left
         const at = Math.max(w / 2 + 30, X(x) + dx);
@@ -180,6 +190,10 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
     if (e.kind === 'shout') {
       // the bonuses stand clear of the bubbles
       const big = /Double|at once/.test(e.text!);
+      if (e.text === 'BRAWKK!') {
+        words(c, e.text, X(FLIGHT.x) + 200, Y(Math.min(0.86, e.y)) - age * 30, 76, YELLOW);
+        continue;
+      }
       words(c, e.text!, X(FLIGHT.x + 0.05) + (big ? 250 : 40), Y(e.y) - age * 50, big ? 60 : 46, big ? YELLOW : undefined);
     }
     else if (e.kind === 'caption') {

@@ -1,8 +1,10 @@
 // What is drawn around the run: the pre-flight check, the pause card and the small camera view.
 import { PREFLIGHT, type Session } from '../session';
 import { FLIGHT } from '../game/flight';
-import { fallTime } from '../game/game';
-import { bubble, words } from './art/paint';
+import { fallTime, RULES, tier } from '../game/game';
+import { words } from './art/paint';
+import { drawMum } from './art/people';
+import { drawChips, drawPoo } from './art/props';
 import { drawPaper, drawTown } from './art/town';
 import { drawGeoff } from './art/geoff';
 import { drawStroller } from './art/stroller';
@@ -50,6 +52,8 @@ function drawPreflight(canvas: HTMLCanvasElement, s: Session, camera: CameraView
     stand: 'Stand on the X',
     flap: 'Flap three times',
     leg: 'Lift a leg',
+    high: 'Flap high, then poo',
+    swoop: 'Arms down to swoop',
     go: 'Off you go!',
     flying: '',
   }[s.phase];
@@ -81,24 +85,53 @@ function drawPreflight(canvas: HTMLCanvasElement, s: Session, camera: CameraView
     c.fillRect(gx - 34, Y(0.19), 68, Y(0.09) - Y(0.19));
     drawGeoff(c, gx, Y(y), { wing, tank: 5 });
     if (s.phase === 'flap') words(c, `${s.flaps} of ${PREFLIGHT.flaps}`, gx, 260, 70, '#ffc933');
-  } else {
-    const hit = s.dropY !== null && s.dropY <= 0.25;
-    // a practice target who cannot be missed
-    const since = s.dropped === null ? 0 : Math.max(0, s.dropped - fallTime(PREFLIGHT.practiceY - 0.15));
-    drawStroller(c, gx, Y(FLIGHT.ground), hit ? s.phaseTime : 0, hit ? since : null);
-    if (s.dropY !== null && !hit) {
-      c.fillStyle = '#fff';
-      c.beginPath();
-      c.ellipse(gx, Y(s.dropY), 14, 19, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
+  } else if (s.phase === 'swoop' || s.phase === 'go') {
+    const grabbed = s.grabbed !== null || s.phase === 'go';
+    if (!grabbed) {
+      drawChips(c, gx, Y(RULES.chipY));
+      words(c, '▼', gx + 130, Y(0.45) + Math.sin(s.phaseTime * 7) * 18, 80, '#ffc933');
     }
-    if (hit) bubble(c, gx + 190, Y(0.34), 150, 76, gx + 90, Y(0.27), 'Oi!!', 62);
-    drawGeoff(c, gx, Y(PREFLIGHT.practiceY), { wing, tank: s.dropped === null ? 5 : 4, cocked: s.dropped !== null && s.dropped < 0.45 });
+    const diving = !grabbed && s.y < PREFLIGHT.swoopFrom;
+    drawGeoff(c, gx, Y(s.y), { wing: diving ? 1.1 : wing, tank: 5, tilt: diving ? 0.45 : 0 });
+    if (grabbed) {
+      drawChips(c, gx + 92, Y(s.y) - 8);
+      if (s.phase === 'swoop') words(c, 'Got them!', gx + 80, Y(s.y) - 150, 66, '#ffc933');
+    }
+  } else {
+    practise(c, s, gx, Y, wing);
   }
   drawPaper(c);
   words(c, title, W / 2, 140, 100);
   words(c, 'Enter skips this step', 44, H - 36, 28, undefined, 'left');
+}
+
+/** one man for the low poo, a whole family for the high one */
+function practise(c: CanvasRenderingContext2D, s: Session, gx: number, Y: (y: number) => number, wing: number) {
+  const ground = Y(FLIGHT.ground);
+  const high = s.phase === 'high';
+  const landed = s.dropped !== null && s.dropped >= fallTime(s.from - 0.15);
+  const since = landed ? s.dropped! - fallTime(s.from - 0.15) : 0;
+  const size = tier(s.from);
+  const hitFor = (offset: number) => (landed && Math.abs(offset) <= (size - 1) * 100 ? since : null);
+  if (high) {
+    const look = { splat: true, hat: 'cap' as const };
+    drawStroller(c, gx - 110, ground, s.phaseTime, hitFor(-110), { ...look, shirt: '#d98a6a', trousers: '#4a5a8a' });
+    drawStroller(c, gx, ground, s.phaseTime, hitFor(0), { ...look, size: 0.62, crying: true, shirt: '#f0b429' });
+    drawMum(c, gx + 110, ground, hitFor(110), true);
+  } else drawStroller(c, gx, ground, landed ? s.phaseTime : 0, hitFor(0));
+
+  if (s.dropY !== null && !landed) {
+    const fan = Math.min(1, (s.from - s.dropY) / Math.max(0.01, s.from - 0.2));
+    const blobs = size * 2 - 1;
+    for (let i = 0; i < blobs; i++) {
+      const side = blobs === 1 ? 0 : (i / (blobs - 1)) * 2 - 1;
+      drawPoo(c, gx + side * fan * RULES.spread[size - 1] * W, Y(s.dropY + (i % 2) * 0.035));
+    }
+  }
+  drawGeoff(c, gx, Y(s.y), { wing, tank: 5, cocked: s.dropped !== null && s.dropped < 0.45 });
+  // beside him, clear of the heading above and the heads below
+  if (landed) words(c, size === 3 ? 'The whole lot!' : size === 2 ? 'Not bad!' : 'Low: one blob', gx + 110, Y(s.y) + 120, 52, '#ffc933', 'left');
+  else if (s.tooLow !== null && s.tooLow < 2.5) words(c, 'Flap higher!', gx + 110, Y(s.y) + 120, 62, '#ffc933', 'left');
 }
 
 /** the camera picture, fitted inside a box */

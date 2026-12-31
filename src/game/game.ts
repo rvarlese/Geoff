@@ -58,7 +58,7 @@ export const TARGETS: Record<TargetKind, Target> = {
   mayor: { half: 0.045, height: 0.25, speed: 0, points: 1000, says: 'Outrageous!' },
   dad: { half: 0.022, height: 0.2, speed: 0, points: 100, says: 'Steady on!' },
   mum: { half: 0.022, height: 0.19, speed: 0, points: 100, says: 'My perm!' },
-  kid: { half: 0.018, height: 0.13, speed: 0, points: 75, says: 'Eww!' },
+  kid: { half: 0.018, height: 0.13, speed: 0, points: 75, says: 'Waaah!', food: { dx: -0.029, says: 'Waaah! My ice cream!' } },
   pram: { half: 0.05, height: 0.18, speed: -0.015, points: 150, says: 'Not the pram!' },
   granny: { half: 0.022, height: 0.18, speed: -0.012, points: 125, says: 'You little devil!' },
 };
@@ -73,9 +73,11 @@ const RANKS: [number, string][] = [
 ];
 
 const cry = (who: TargetKind) =>
-  who === 'sunbather' || who === 'mayor' || who === 'dad'
+  who === 'kid'
+    ? 'cry'
+    : who === 'sunbather' || who === 'mayor' || who === 'dad'
     ? 'hmph'
-    : who === 'icecream' || who === 'mum' || who === 'kid' || who === 'pram'
+    : who === 'icecream' || who === 'mum' || who === 'pram'
       ? 'gasp'
       : 'oi';
 
@@ -106,6 +108,8 @@ export interface Thing {
   robbedAt?: number;
   /** a poo bounced off their umbrella */
   blockedAt?: number;
+  /** when a child first spotted Geoff and giggled */
+  giggledAt?: number;
   /** the last warning beep given, 3 then 2 then 1 then 0 */
   beeped?: number;
 }
@@ -128,7 +132,7 @@ export interface Drop {
 
 /** Something to be heard. `length` is how long a falling poo whistles. */
 export interface Noise {
-  name: 'flap' | 'drop' | 'splat' | 'oi' | 'hmph' | 'gasp' | 'chips' | 'parp' | 'squawk' | 'tick' | 'now' | 'snatch';
+  name: 'flap' | 'drop' | 'splat' | 'oi' | 'hmph' | 'gasp' | 'chips' | 'parp' | 'squawk' | 'tick' | 'now' | 'snatch' | 'brawk' | 'giggle' | 'cry';
   length?: number;
   /** 3, 2, 1 for a warning beep */
   count?: number;
@@ -164,6 +168,7 @@ export class Game {
   /** what Geoff has just pinched, so that it can be seen in his beak */
   loot: { kind: TargetKind; at: number } | null = null;
   pooedAt = -Infinity;
+  private nextBrawk = 7;
   /** waiting to be played; whoever plays them empties it */
   noises: Noise[] = [];
   /** the player is out of sight: hold Geoff level and let him take nothing */
@@ -298,6 +303,24 @@ export class Game {
     if (this.state === 'flying') {
       this.collide();
       this.warn();
+      this.chatter();
+    }
+  }
+
+  /** Geoff has his say now and then, and children giggle when they see him coming. */
+  private chatter() {
+    if (this.time >= this.nextBrawk && !this.autopilot) {
+      // uneven gaps of 7 to 12 seconds
+      this.nextBrawk += 7 + 5 * Math.abs(Math.sin(this.nextBrawk * 97));
+      this.effect('shout', this.distance, this.flight.y + 0.1, 'BRAWKK!');
+      this.noises.push({ name: 'brawk' });
+    }
+    for (const thing of this.things) {
+      const { item } = thing;
+      if (item.type !== 'target' || item.kind !== 'kid' || thing.done || thing.robbedAt !== undefined) continue;
+      if (thing.giggledAt !== undefined || this.itemX(item) > 0.75) continue;
+      thing.giggledAt = this.time;
+      this.noises.push({ name: 'giggle' });
     }
   }
 
