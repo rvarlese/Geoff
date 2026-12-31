@@ -30,7 +30,7 @@ export function updatePanel(tracker: Tracker, s: Signals) {
   $('model').textContent = tracker.model
     ? `${tracker.model} (${tracker.delegate})${tracker.loadingModel ? ` → ${tracker.loadingModel}…` : ''}`
     : '–';
-  $('camera').textContent = on ? `${tracker.size.width}×${tracker.size.height} (asked for ${tracker.aspect})` : '–';
+  $('camera').textContent = on ? `${tracker.camera} · ${tracker.size.width}×${tracker.size.height} (asked for ${tracker.aspect})` : '–';
 
   for (const [id, index] of [['foot-l', LM.ankleL], ['foot-r', LM.ankleR]] as const) {
     const ok = !!lm && seen(lm[index]);

@@ -36,6 +36,7 @@ Enter skips a step. With no camera, skip through and play with the keys.
 | `[` / `]` | Adjust camera lag (body controls only) |
 | Up / Down / Space | Flap / sink (hold) / poo |
 | V | Swap the flying test and the camera |
+| W | Use the next webcam (remembered) |
 | S | Test the sound (title screen shows the result) |
 | M | Sound off / on |
 | D / F / Q | Camera view or tracking panel / fullscreen / change model |

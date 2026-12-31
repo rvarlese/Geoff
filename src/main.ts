@@ -179,6 +179,16 @@ addEventListener('keydown', (e) => {
   }
   if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  // on any screen: the next webcam
+  if (e.code === 'KeyW') {
+    void tracker.cycleCamera().then((message) => {
+      $('sound-status').textContent = message;
+      $('lag').textContent = message;
+      // not for the whole run on the big screen
+      setTimeout(() => $('lag').textContent === message && ($('lag').textContent = ''), 4000);
+    });
+    return;
+  }
   switch (e.code) {
     case 'ArrowUp':
       return key({ type: 'flap', strength: 1 });
@@ -265,8 +275,10 @@ function frame(now: number) {
         : tracker.state === 'loading'
           ? 'Waking up the camera…'
           : inset
-            ? `${tracker.fps.toFixed(0)} fps · ${tracker.model}`
-            : '';
+            ? `${tracker.fps.toFixed(0)} fps · ${tracker.model} · ${tracker.camera}`
+            : session.phase === 'stand'
+              ? `Camera: ${tracker.camera} (W to change)`
+              : '';
     drawSession($<HTMLCanvasElement>('stage'), session, { picture, status, inset });
     for (const noise of session.game.noises.splice(0)) sound?.play(noise);
     if (screen === 'game' && session.game.state === 'done') showEnd();

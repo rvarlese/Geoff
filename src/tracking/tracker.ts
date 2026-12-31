@@ -25,6 +25,11 @@ export class Tracker {
   fps = 0;
   /** Average brightness of the picture, 0..255 */
   luma: number | null = null;
+  /** the camera in use, as the system names it */
+  camera = '';
+  /** the camera the player picked, or null for the browser's default */
+  cameraId = localStorage.getItem('geoff.camera');
+  private switching = false;
   last: PoseFrame | null = null;
 
   private landmarker: PoseLandmarker | null = null;
@@ -141,6 +146,33 @@ export class Tracker {
     if (run === this.run) this.loadingModel = null;
   }
 
+  /** Use the next webcam, and remember it. Works whether or not the tracker is running. */
+  async cycleCamera() {
+    if (this.state === 'loading' || this.switching) return 'One moment…';
+    this.switching = true;
+    const running = this.state === 'on';
+    try {
+      // names are only given once the camera has been allowed
+      const probe = running ? null : await navigator.mediaDevices.getUserMedia({ video: true });
+      const current = probe?.getVideoTracks()[0].getSettings().deviceId ?? this.stream?.getVideoTracks()[0].getSettings().deviceId;
+      const cameras = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+      probe?.getTracks().forEach((t) => t.stop());
+      if (!cameras.length) return 'No camera found.';
+      const from = cameras.findIndex((d) => d.deviceId === (this.cameraId ?? current));
+      const next = cameras[(from + 1) % cameras.length];
+      this.cameraId = next.deviceId;
+      localStorage.setItem('geoff.camera', next.deviceId);
+      this.camera = next.label;
+      if (running) await this.openCamera();
+      return `Camera: ${this.camera}` + (cameras.length > 1 ? '' : ' (the only one Chrome can see)');
+    } catch (e) {
+      console.warn('camera switch failed', e);
+      return 'Could not switch camera. Check that Chrome is allowed to use it.';
+    } finally {
+      this.switching = false;
+    }
+  }
+
   /** 16:9 crops many webcams' sensors, so 4:3 can show more of the body from the same spot. */
   async toggleAspect() {
     this.aspect = this.aspect === '16:9' ? '4:3' : '16:9';
@@ -150,15 +182,14 @@ export class Tracker {
   private async openCamera() {
     this.releaseCamera();
     const size = SIZES[this.aspect];
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        width: { ideal: size.width },
-        height: { ideal: size.height },
-        frameRate: { ideal: 30 },
-        facingMode: 'user',
-      },
-      audio: false,
-    });
+    const video = { width: { ideal: size.width }, height: { ideal: size.height }, frameRate: { ideal: 30 } };
+    const open = (which: MediaTrackConstraints) =>
+      navigator.mediaDevices.getUserMedia({ video: { ...video, ...which }, audio: false });
+    // a remembered camera that has since been unplugged falls back to the default one
+    this.stream = this.cameraId
+      ? await open({ deviceId: { exact: this.cameraId } }).catch(() => open({ facingMode: 'user' }))
+      : await open({ facingMode: 'user' });
+    this.camera = this.stream.getVideoTracks()[0].label;
     this.video.srcObject = this.stream;
     await this.video.play();
     this.lastVideoTime = -1;
