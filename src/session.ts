@@ -186,7 +186,7 @@ export class Session {
     if (this.y <= RULES.snatchY) {
       this.y = RULES.snatchY;
       this.grabbed = 0;
-      this.game.noises.push({ name: 'snatch' }, { name: 'chips' });
+      this.game.noises.push({ name: 'snatch' }, { name: 'chips' }, { name: 'brawk' });
     } else if (this.phaseTime >= PREFLIGHT.giveUp) this.next('go');
   }
 

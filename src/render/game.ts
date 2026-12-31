@@ -139,6 +139,12 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
     }
   }
 
+  // a reminder of what to do, up where it hides nothing
+  if (g.hint && g.state === 'flying' && g.time - g.hint.at < 2.8) {
+    const pop = Math.min(1, (g.time - g.hint.at) * 6);
+    words(c, g.hint.text, W / 2, 175, 40 + 30 * pop, YELLOW);
+  }
+
   // the count, or the shout, over the zone
   if (aim && g.tank > 0 && (aim.inside.length || next)) {
     const now = aim.inside.length > 0;

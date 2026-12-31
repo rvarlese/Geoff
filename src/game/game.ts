@@ -113,6 +113,10 @@ export interface Thing {
   blockedAt?: number;
   /** when a child first spotted Geoff and giggled */
   giggledAt?: number;
+  /** Geoff has spotted it */
+  seen?: boolean;
+  /** it has gone by and been counted as hit, taken or missed */
+  passed?: boolean;
   /** the last warning beep given, 3 then 2 then 1 then 0 */
   beeped?: number;
 }
@@ -176,7 +180,10 @@ export class Game {
   /** what Geoff has just pinched, so that it can be seen in his beak */
   loot: { kind: TargetKind; at: number } | null = null;
   pooedAt = -Infinity;
-  private nextBrawk = 7;
+  /** the reminder on screen, if any */
+  hint: { text: string; at: number } | null = null;
+  private hinted = { poo: false, swoop: false };
+  private missed = { people: 0, chips: 0 };
   /** waiting to be played; whoever plays them empties it */
   noises: Noise[] = [];
   /** the player is out of sight: hold Geoff level and let him take nothing */
@@ -323,14 +330,12 @@ export class Game {
     }
   }
 
-  /** Geoff has his say now and then, and children giggle when they see him coming. */
+  /**
+   * Geoff squawks at the sight of chips, children giggle at the sight of him, and the player is
+   * reminded what to do: the first time, and again after misses.
+   */
   private chatter() {
-    if (this.time >= this.nextBrawk && !this.autopilot) {
-      // uneven gaps of 12 to 18 seconds
-      this.nextBrawk += 12 + 6 * Math.abs(Math.sin(this.nextBrawk * 97));
-      this.effect('shout', this.distance, this.flight.y + 0.1, 'BRAWKK!');
-      this.noises.push({ name: 'brawk' });
-    }
+    this.remind();
     for (const thing of this.things) {
       const { item } = thing;
       if (item.type !== 'target' || item.kind !== 'kid' || thing.done || thing.robbedAt !== undefined) continue;
@@ -338,6 +343,45 @@ export class Game {
       thing.giggledAt = this.time;
       this.noises.push({ name: 'giggle' });
     }
+  }
+
+  private remind() {
+    if (this.autopilot) return;
+    for (const thing of this.things) {
+      const { item } = thing;
+      const x = this.itemX(item);
+      const chips = item.type === 'chips';
+      if (!thing.seen && x < 0.9) {
+        thing.seen = true;
+        if (chips) {
+          this.brawk();
+          if (this.tank === 0) this.say('Empty! Swoop for the chips');
+          else if (!this.hinted.swoop || this.missed.chips >= 1) this.say('Arms down to swoop for chips!');
+          this.hinted.swoop = true;
+          this.missed.chips = 0;
+        } else if (this.tank > 0 && (!this.hinted.poo || this.missed.people >= 2)) {
+          this.say('Lift a leg on NOW!');
+          this.hinted.poo = true;
+          this.missed.people = 0;
+        }
+      }
+      // gone past him: was it a miss?
+      if (!thing.passed && x < FLIGHT.x - 0.12) {
+        thing.passed = true;
+        const got = thing.done || thing.robbedAt !== undefined;
+        if (chips) this.missed.chips = got ? 0 : this.missed.chips + 1;
+        else this.missed.people = got ? 0 : this.missed.people + 1;
+      }
+    }
+  }
+
+  private say(text: string) {
+    this.hint = { text, at: this.time };
+  }
+
+  private brawk() {
+    this.effect('shout', this.distance, this.flight.y + 0.1, 'BRAWKK!');
+    this.noises.push({ name: 'brawk' });
   }
 
   private effect(kind: Effect['kind'], world: number, y: number, text?: string, on?: TargetKind) {
@@ -435,6 +479,7 @@ export class Game {
     thing.robbedAt = this.time;
     this.steals++;
     this.loot = { kind, at: this.time };
+    this.brawk();
     this.tank = Math.min(RULES.tank, this.tank + RULES.snatchFill);
     this.score += RULES.snatchPoints;
     this.noises.push({ name: 'snatch' }, { name: cry(kind) });
@@ -462,6 +507,7 @@ export class Game {
         thing.done = true;
         this.tank = Math.min(RULES.tank, this.tank + RULES.chipsFill);
         this.effect('shout', this.distance, y + 0.09, 'Chips!');
+        this.brawk();
         this.noises.push({ name: 'chips' });
       }
     }
