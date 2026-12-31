@@ -15,7 +15,7 @@ describe('Flight', () => {
     const f = new Flight();
     fly(f, 14, 3.5);
     expect(f.y).toBeGreaterThan(0.55);
-    expect(f.y).toBeLessThan(0.72);
+    expect(f.y).toBeLessThan(0.86);
   });
 
   it('climbs about 0.65 H in 2.3 s on two flaps a second', () => {

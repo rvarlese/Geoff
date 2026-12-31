@@ -6,14 +6,14 @@ export const STEP = 1 / 60;
 
 export const FLIGHT = {
   gravity: 0.9,
-  flapSpeed: 0.55,
+  flapSpeed: 0.66,
   glideSink: 0.05,
-  armsDownSink: 0.45,
-  swoopKick: 0.25,
+  armsDownSink: 0.6,
+  swoopKick: 0.35,
   floor: 0.2,
   ceiling: 0.95,
   softEdge: 0.06,
-  scroll: 0.22,
+  scroll: 0.17,
   x: 0.25,
   pooGravity: 1.6,
   ground: 0.05,

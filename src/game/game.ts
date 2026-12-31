@@ -326,8 +326,8 @@ export class Game {
   /** Geoff has his say now and then, and children giggle when they see him coming. */
   private chatter() {
     if (this.time >= this.nextBrawk && !this.autopilot) {
-      // uneven gaps of 7 to 12 seconds
-      this.nextBrawk += 7 + 5 * Math.abs(Math.sin(this.nextBrawk * 97));
+      // uneven gaps of 12 to 18 seconds
+      this.nextBrawk += 12 + 6 * Math.abs(Math.sin(this.nextBrawk * 97));
       this.effect('shout', this.distance, this.flight.y + 0.1, 'BRAWKK!');
       this.noises.push({ name: 'brawk' });
     }

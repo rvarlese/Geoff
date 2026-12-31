@@ -49,7 +49,7 @@ describe('the countdown', () => {
     }
   });
 
-  it('gives half a second from low down, and longer for the wider zone higher up', () => {
+  it('gives most of a second from low down, and longer for the wider zone higher up', () => {
     const open = [0.3, 0.55, 0.8].map((y) => {
       const g = new Game([{ type: 'target', at: 6, kind: 'stroller' }]);
       let seconds = 0;
@@ -59,8 +59,8 @@ describe('the countdown', () => {
       }
       return seconds;
     });
-    expect(open[0]).toBeGreaterThan(0.45);
-    expect(open[0]).toBeLessThan(0.65);
+    expect(open[0]).toBeGreaterThan(0.6);
+    expect(open[0]).toBeLessThan(0.85);
     expect(open[1]).toBeGreaterThan(open[0] + 0.15);
     expect(open[2]).toBeGreaterThan(open[1] + 0.15);
   });

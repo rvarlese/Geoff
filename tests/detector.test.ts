@@ -50,3 +50,16 @@ describe('Detector', () => {
     expect(run(gone)).toEqual([{ type: 'sink', on: false }]);
   });
 });
+
+describe('a tired flapper', () => {
+  it('can rest at the bottom of each flap without swooping', () => {
+    const d = new Detector(16 / 9);
+    const rest = (s: number) => {
+      const p = s % 1.2;
+      return { wrist: p < 0.4 ? 0.2 : p < 0.6 ? 0.2 - (p - 0.4) * 6 : p < 1 ? -1 : -1 + (p - 1) * 6 };
+    };
+    const events = move(6, rest).flatMap((f) => d.push(f));
+    expect(events.filter((e) => e.type === 'sink')).toEqual([]);
+    expect(events.filter((e) => e.type === 'flap').length).toBeGreaterThanOrEqual(4);
+  });
+});

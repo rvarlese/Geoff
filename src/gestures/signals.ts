@@ -19,7 +19,8 @@ export const THRESHOLDS = {
   /** Arms below sinkOn for sinkHoldMs sinks; above sinkOff glides again. */
   sinkOn: -0.7,
   sinkOff: -0.55,
-  sinkHoldMs: 300,
+  // long enough that resting at the bottom of a flap is not taken for a swoop
+  sinkHoldMs: 600,
 };
 
 export interface Signals {

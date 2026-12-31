@@ -65,7 +65,9 @@ Agreed after playing it. Where these differ from the plan, these win.
   from high five, reaching further each time. Everyone caught scores, plus 100 for each extra person.
 - The marker and countdown ring are replaced by a **splat zone** on the pavement: anyone touching it when the poo
   lands is hit. It widens smoothly as Geoff climbs.
-- Less flapping: each flap lifts more (0.55 H/s) and gliding sinks half as fast (0.05 H/s).
+- Less flapping: each flap lifts more (0.66 H/s) and gliding sinks half as fast (0.05 H/s).
+- Calmer: the town scrolls more slowly (0.17 to 0.23 W/s), there are fewer people, and each bag of chips has room
+  around it. Arms must stay down for 0.6 s to swoop, so a resting flap no longer cancels the climb.
 - The warm-up now practises a low poo, a high one and a swoop for chips, and the title cards show the same.
 - Geoff shouts "BRAWKK!" every 7 to 12 seconds. Children giggle when they see him, and cry when hit or robbed of
   their ice cream.
