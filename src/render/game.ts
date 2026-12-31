@@ -139,10 +139,11 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
     }
   }
 
-  // a reminder of what to do, up where it hides nothing
-  if (g.hint && g.state === 'flying' && g.time - g.hint.at < 2.8) {
-    const pop = Math.min(1, (g.time - g.hint.at) * 6);
-    words(c, g.hint.text, W / 2, 175, 40 + 30 * pop, YELLOW);
+  // a reminder of what to do: mid-screen, to the right of Geoff, while the game slows
+  if (g.hint && g.state === 'flying' && g.time - g.hint.at < RULES.hintFor) {
+    const size = 60 + 36 * Math.min(1, (g.time - g.hint.at) * 8);
+    const lines = g.hint.text.split(/ (?=on NOW|to swoop|for the)/);
+    lines.forEach((line, i) => words(c, line, W * 0.62, 370 + i * 100, size, YELLOW));
   }
 
   // the count, or the shout, over the zone
@@ -197,7 +198,7 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
       // the bonuses stand clear of the bubbles
       const big = /Double|at once/.test(e.text!);
       if (e.text === 'BRAWKK!') {
-        words(c, e.text, X(FLIGHT.x) + 200, Y(Math.min(0.86, e.y)) - age * 30, 76, YELLOW);
+        words(c, e.text, X(FLIGHT.x), Y(Math.min(0.83, e.y)) - 40 - age * 30, 76, YELLOW);
         continue;
       }
       words(c, e.text!, X(FLIGHT.x + 0.05) + (big ? 250 : 40), Y(e.y) - age * 50, big ? 60 : 46, big ? YELLOW : undefined);

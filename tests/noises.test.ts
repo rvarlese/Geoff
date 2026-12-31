@@ -48,4 +48,12 @@ describe('chips and reminders', () => {
     // the first person, another once two have gone by, the first chips, and again after missing them
     expect(said).toEqual(['Lift a leg on NOW!', 'Lift a leg on NOW!', 'Arms down to swoop for chips!', 'Arms down to swoop for chips!']);
   });
+
+  it('slows down while a reminder is up, then picks up again', () => {
+    const g = new Game([{ type: 'chips', at: 4 }]);
+    while (!g.hint) g.step();
+    expect(g.pace).toBeCloseTo(RULES.hintPace);
+    for (let i = 0; i < 200; i++) g.step();
+    expect(g.pace).toBe(1);
+  });
 });

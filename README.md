@@ -70,7 +70,8 @@ Agreed after playing it. Where these differ from the plan, these win.
   around it. Arms must stay down for 0.6 s to swoop, so a resting flap no longer cancels the climb.
 - The warm-up now practises a low poo, a high one and a swoop for chips, and the title cards show the same.
 - Geoff shouts "BRAWKK!" when he sees chips, and again when he grabs food.
-- A reminder to lift a leg or swoop shows at the first sighting, and again after misses.
+- A reminder to lift a leg or swoop shows mid-screen at the first sighting, and again after misses. The game
+  slows to 60% while it is up.
 - Children giggle when they see him, and cry when hit or robbed of
   their ice cream.
 - A family of three, a pram (the hood takes the hit) and an old lady with a handbag.

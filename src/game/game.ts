@@ -29,6 +29,11 @@ export const RULES = {
   brollyTop: 0.29,
   /** seconds of warning before the moment to let go, and between beeps */
   warn: 1.5,
+  /** while a reminder is up the game runs at this pace, easing back to full from `hintEase` */
+  hintPace: 0.6,
+  hintEase: 1.1,
+  /** seconds of game time that a reminder stays on screen */
+  hintFor: 1.7,
   /** release heights at which a hit scores x2 and x3 */
   middle: 0.45,
   high: 0.68,
@@ -250,7 +255,7 @@ export class Game {
 
   /** The zone on the pavement: where a poo dropped now would land, and who would be caught. */
   aim() {
-    const lands = this.time + this.lag + fallTime(this.flight.y);
+    const lands = this.time + this.lag * this.pace + fallTime(this.flight.y);
     const x = this.screenX(distanceAt(lands), this.distance);
     const half = zoneHalf(this.flight.y);
     const covered = this.covered();
@@ -266,7 +271,7 @@ export class Game {
   /** How close the moment to let go is, for the next person coming into range. */
   countdown() {
     if (this.state !== 'flying' || this.tank === 0 || this.autopilot) return null;
-    const land = this.time + this.lag + fallTime(this.flight.y);
+    const land = this.time + this.lag * this.pace + fallTime(this.flight.y);
     let next: { thing: Thing; eta: number; now: boolean } | null = null;
     const covered = this.covered();
     for (const thing of this.things) {
@@ -298,8 +303,16 @@ export class Game {
     this.noises.push(count ? { name: 'tick', count } : { name: 'now' });
   }
 
+  /** 1 normally; slower while there is a reminder to read */
+  get pace() {
+    const age = this.hint ? this.time - this.hint.at : Infinity;
+    const back = Math.min(1, Math.max(0, (age - RULES.hintEase) / (RULES.hintFor - RULES.hintEase)));
+    return RULES.hintPace + (1 - RULES.hintPace) * back;
+  }
+
   step(dt = STEP) {
     if (this.state === 'done') return;
+    dt *= this.pace;
     this.time += dt;
     this.effects = this.effects.filter((e) => this.time - e.born < (e.kind === 'splat' ? 8 : 1.2));
 
