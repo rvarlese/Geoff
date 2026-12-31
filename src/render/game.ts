@@ -1,11 +1,11 @@
 // The postcard, in motion (see art/still-frame.png).
 import { DURATION } from '../game/course';
 import { FLIGHT } from '../game/flight';
-import { RULES, TARGETS, brollyIsDown, type Game } from '../game/game';
+import { RULES, TARGETS, brollyIsDown, tier, type Game } from '../game/game';
 import { drawGeoff } from './art/geoff';
 import { YELLOW, bubble, line, oval, shape, words } from './art/paint';
-import { drawIceCreamLady, drawSunbather } from './art/people';
-import { drawBunting, drawChips, drawDrop, drawFeather, drawLamppost, drawMarker, drawPodium, drawPoo, drawSplat } from './art/props';
+import { drawGranny, drawIceCreamLady, drawMum, drawPram, drawSunbather } from './art/people';
+import { drawChips, drawDrop, drawMarker, drawPodium, drawPoo, drawSplat } from './art/props';
 import { drawSausage, drawStroller } from './art/stroller';
 import { H, W, drawChipShop, drawPaper, drawTown } from './art/town';
 
@@ -21,6 +21,11 @@ const REPLIES = {
   sausage: { say: 'Blimey!', w: 190, at: [160, -270], tip: [45, -200], size: 52 },
   umbrella: { say: 'How very dare you!', w: 340, at: [220, -270], tip: [45, -200], size: 44 },
   mayor: { say: 'Outrageous!', w: 270, at: [210, -330], tip: [60, -255], size: 52 },
+  dad: { say: 'Steady on!', w: 220, at: [-150, -270], tip: [-40, -200], size: 44 },
+  kid: { say: 'Eww!', w: 130, at: [10, -410], tip: [0, -160], size: 48 },
+  mum: { say: 'My perm!', w: 210, at: [170, -300], tip: [40, -200], size: 44 },
+  pram: { say: 'Not the pram!', w: 280, at: [200, -280], tip: [70, -210], size: 46 },
+  granny: { say: 'You little devil!', w: 320, at: [220, -270], tip: [45, -190], size: 44 },
 };
 
 /** @param arms the player's wrist height, so that Geoff's wings copy them */
@@ -44,9 +49,7 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
     const { item } = thing;
     const x = g.itemX(item);
     if (x < -0.2 || x > 1.2) continue;
-    if (item.type === 'lamppost') drawLamppost(c, X(x), Y(item.top), ground);
-    else if (item.type === 'bunting') drawBunting(c, X(x), X(RULES.buntingHalf + 0.012), Y(RULES.buntingBottom - 0.008));
-    else if (item.type === 'chips') {
+    if (item.type === 'chips') {
       if (!thing.done) drawChips(c, X(x), Y(RULES.chipY + Math.sin(g.time * 4 + item.at) * 0.006));
     } else {
       // whichever happened to them last is what they are going on about
@@ -73,6 +76,16 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
         if (hitFor === null && x < 0.9)
           bubbles.push(() => bubble(c, X(x) + 250, ground - 300, 360, 70, X(x) + 50, ground - 230, 'Ladies and gentlemen...', 42));
       }
+      else if (item.kind === 'dad')
+        drawStroller(c, X(x), ground, hitFor === null ? 0 : time, hitFor, { splat, hat: 'cap', shirt: '#d98a6a', trousers: '#4a5a8a' });
+      else if (item.kind === 'kid')
+        drawStroller(c, X(x), ground, hitFor === null ? 0 : time, hitFor, { splat, size: 0.62, hat: 'cap', shirt: YELLOW, trousers: '#b8433a' });
+      else if (item.kind === 'mum') drawMum(c, X(x), ground, hitFor, splat);
+      else if (item.kind === 'granny') drawGranny(c, X(x), ground, time, hitFor);
+      else if (item.kind === 'pram')
+        drawPram(c, X(x), ground, time, hitFor, () =>
+          drawStroller(c, X(x) + 62, ground, time, hitFor, { splat: false, hat: 'bowler', shirt: '#8fb8a8', trousers: '#5a4a6a' }),
+        );
       else if (item.kind === 'sunbather') drawSunbather(c, X(x), ground, time, hitFor);
       else drawIceCreamLady(c, X(x), ground, time, hitFor, !!thing.cone, splat, holds);
 
@@ -86,7 +99,9 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
         // a robbed person has Geoff right over them, so they shout past his beak
         const [dx, dy] = robbed ? [330, -250] : r.at;
         const [tipX, tipY] = robbed ? [60, -150] : r.tip;
-        bubbles.push(() => bubble(c, X(x) + dx, ground + dy, w, 70, X(x) + tipX, ground + tipY, say, size));
+        // kept on the screen as its speaker slides off to the left
+        const at = Math.max(w / 2 + 30, X(x) + dx);
+        bubbles.push(() => bubble(c, at, ground + dy, w, 70, X(x) + tipX, ground + tipY, say, size));
       }
     }
   }
@@ -110,20 +125,27 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
   for (const e of g.effects) {
     const x = X(g.screenX(e.world));
     const age = g.time - e.born;
-    // people wear their own
-    if (e.kind === 'splat' && !e.on) drawSplat(c, x, Y(e.y));
-    else if (e.kind === 'feathers')
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * Math.PI * 2;
-        drawFeather(c, x + Math.cos(a) * age * 220, Y(e.y) + Math.sin(a) * age * 180 + age * age * 120, a + age * 6);
-      }
+    // people wear their own; a miss from higher up leaves a wider mess
+    if (e.kind === 'splat' && !e.on) {
+      const size = e.size ?? 1;
+      for (let i = 1 - size; i < size; i++) drawSplat(c, x + i * RULES.spread[1] * W * 1.3, Y(e.y) + (i % 2) * 10);
+    }
   }
 
   if (g.state === 'flying') {
     const aim = g.aim();
-    drawMarker(c, X(aim.x), ground, aim.onTarget, g.time);
+    drawMarker(c, X(aim.x), ground, aim.onTarget, g.time, X(aim.spread));
   }
-  for (const drop of g.drops) drawPoo(c, X(FLIGHT.x), Y(drop.y));
+  for (const drop of g.drops) {
+    // one, three or five blobs, fanning out as they fall
+    const size = tier(drop.from);
+    const fan = Math.min(1, (drop.from - drop.y) / Math.max(0.01, drop.from - 0.2));
+    const blobs = size * 2 - 1;
+    for (let i = 0; i < blobs; i++) {
+      const side = blobs === 1 ? 0 : (i / (blobs - 1)) * 2 - 1;
+      drawPoo(c, X(FLIGHT.x + side * fan * RULES.spread[size - 1]), Y(drop.y + (i % 2) * 0.035));
+    }
+  }
 
   const flapping = g.flight.vy > 0.1;
   // a dive holds the wings up and back
@@ -135,8 +157,6 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
     wing,
     tank: g.tank,
     cocked: g.time - g.pooedAt < 0.45,
-    tilt: g.wobbling ? Math.sin(g.time * 40) * 0.35 : 0,
-    faded: g.time < g.immuneUntil && !g.autopilot && Math.floor(g.time * 12) % 2 === 1,
   });
 
   if (g.loot && g.time - g.loot.at < 1.2) {
@@ -157,7 +177,11 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
 
   for (const e of g.effects) {
     const age = g.time - e.born;
-    if (e.kind === 'shout') words(c, e.text!, X(FLIGHT.x + 0.05) + (e.text!.startsWith('Double') ? 160 : 40), Y(e.y) - age * 50, 46);
+    if (e.kind === 'shout') {
+      // the bonuses stand clear of the bubbles
+      const big = /Double|at once/.test(e.text!);
+      words(c, e.text!, X(FLIGHT.x + 0.05) + (big ? 250 : 40), Y(e.y) - age * 50, big ? 60 : 46, big ? YELLOW : undefined);
+    }
     else if (e.kind === 'caption') {
       // only the points: the words are in the bubble
       words(c, e.text!.slice(e.text!.lastIndexOf('+')), X(g.screenX(e.world)), Y(e.y) - 70 - age * 80, 52, YELLOW);

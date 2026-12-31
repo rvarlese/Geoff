@@ -1,62 +1,5 @@
-// Things in Geoff's way, things to eat and what he leaves behind.
+// Things to eat and what he leaves behind.
 import { CREAM, INK, RED, YELLOW, line, oval, shape, words, type Ctx } from './paint';
-
-const IRON = '#24403f';
-
-/** @param top screen y of the lamp's cap, @param foot screen y of the pavement */
-export function drawLamppost(c: Ctx, x: number, top: number, foot: number) {
-  c.save();
-  c.translate(x, 0);
-  c.fillStyle = IRON;
-  c.strokeStyle = INK;
-  c.lineWidth = 5;
-  c.beginPath();
-  c.moveTo(-6, top + 66);
-  c.lineTo(6, top + 66);
-  c.lineTo(11, foot);
-  c.lineTo(-11, foot);
-  c.closePath();
-  c.fill();
-  c.stroke();
-  c.translate(0, foot);
-  shape(c, 'M-24-20h48v22h-48Z', IRON, 5);
-  c.translate(0, top - foot);
-  line(c, 'M0 86q-34-6-34-30M0 86q34-6 34-30', 6);
-  shape(c, 'M-22 66L-30 14H30L22 66Z', '#ffe08a', 5);
-  shape(c, 'M-38 14q38-42 76 0Z', IRON, 5);
-  shape(c, oval(0, -14, 8), YELLOW, 4);
-  c.restore();
-}
-
-/** @param bottom screen y of the lowest flag tip */
-export function drawBunting(c: Ctx, x: number, half: number, bottom: number) {
-  const top = bottom - 74;
-  const sag = 16;
-  const at = (t: number) => [x - half + 2 * half * t, top - sag + 4 * sag * t * (1 - t)];
-  c.lineCap = 'round';
-  c.strokeStyle = INK;
-  c.lineWidth = 5;
-  c.beginPath();
-  c.moveTo(x - half, 0);
-  c.lineTo(...(at(0) as [number, number]));
-  c.quadraticCurveTo(x, top + sag, ...(at(1) as [number, number]));
-  c.lineTo(x + half, 0);
-  c.stroke();
-  for (let i = 0; i < 6; i++) {
-    const [x1, y1] = at(i / 6 + 0.01);
-    const [x2, y2] = at((i + 1) / 6 - 0.01);
-    c.beginPath();
-    c.moveTo(x1, y1);
-    c.lineTo(x2, y2);
-    c.lineTo((x1 + x2) / 2 - 3, (y1 + y2) / 2 + 62);
-    c.closePath();
-    c.fillStyle = [RED, YELLOW, CREAM][i % 3];
-    c.fill();
-    c.lineWidth = 4;
-    c.lineJoin = 'round';
-    c.stroke();
-  }
-}
 
 export function drawChips(c: Ctx, x: number, y: number) {
   c.save();
@@ -84,15 +27,19 @@ export function drawSplat(c: Ctx, x: number, y: number) {
   c.restore();
 }
 
-/** where it will land; red and throbbing when somebody is there */
-export function drawMarker(c: Ctx, x: number, y: number, onTarget: boolean, time: number) {
+/**
+ * Where it will land; red and throbbing when somebody is there.
+ * @param reach extra half-width in pixels, as the splat grows with height
+ */
+export function drawMarker(c: Ctx, x: number, y: number, onTarget: boolean, time: number, reach: number) {
   const k = onTarget ? 1.2 + Math.sin(time * 18) * 0.2 : 0.85;
+  const rx = Math.round(44 * k + reach);
+  const ry = Math.round(15 * k);
   c.save();
   c.translate(x, y);
-  c.scale(k, k);
-  line(c, oval(0, 0, 44, 15), 14);
-  line(c, oval(0, 0, 44, 15), 7, onTarget ? '#ff5a46' : CREAM);
-  if (onTarget) line(c, 'M-68-6l16 5M68-6l-16 5M0-36v12', 6, CREAM);
+  line(c, oval(0, 0, rx, ry), 14);
+  line(c, oval(0, 0, rx, ry), 7, onTarget ? '#ff5a46' : CREAM);
+  if (onTarget) line(c, `M${-rx - 24} -6l16 5M${rx + 24} -6l-16 5M0 -36v12`, 6, CREAM);
   c.restore();
 }
 
@@ -101,15 +48,6 @@ export function drawDrop(c: Ctx, x: number, y: number, full: boolean) {
   c.save();
   c.translate(x, y);
   shape(c, 'M0-22C4-10 17-3 17 9C17 33-17 33-17 9C-17-3-4-10 0-22Z', full ? '#fff' : '#3a7f8f', 5, 1);
-  c.restore();
-}
-
-export function drawFeather(c: Ctx, x: number, y: number, turn: number) {
-  c.save();
-  c.translate(x, y);
-  c.rotate(turn);
-  shape(c, 'M-18 0Q-4-10 18-2Q2 10-18 0Z', '#fff', 3, 1);
-  line(c, 'M-22 1L10 0', 2);
   c.restore();
 }
 

@@ -71,9 +71,6 @@ export class Sound {
         return this.voice(t, 0.55, 210, 105, [[600, 350], [1100, 900]]);
       case 'gasp':
         return this.voice(t, 0.5, 340, 620, [[350, 850], [2200, 1300]]);
-      case 'bonk':
-        this.tone(t, 0.25, 'triangle', 330, 110, 0.7);
-        return this.tone(t, 0.1, 'square', 90, 60, 0.3);
       case 'chips':
         for (let i = 0; i < 4; i++) this.rush(t + i * 0.07, 0.05, 3200, 2000, 0.5);
         return;

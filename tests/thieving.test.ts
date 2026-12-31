@@ -49,15 +49,20 @@ describe('the countdown', () => {
     }
   });
 
-  it('gives about a third of a second to lift a leg', () => {
-    const g = new Game([{ type: 'target', at: 6, kind: 'stroller' }]);
-    let open = 0;
-    while (g.time < 7) {
-      hover(g, 0.55, g.time + STEP);
-      if (g.countdown()?.now) open += STEP;
-    }
-    expect(open).toBeGreaterThan(0.28);
-    expect(open).toBeLessThan(0.4);
+  it('gives a third of a second from low down, and longer for the wider splats higher up', () => {
+    const open = [0.3, 0.55, 0.8].map((y) => {
+      const g = new Game([{ type: 'target', at: 6, kind: 'stroller' }]);
+      let seconds = 0;
+      while (g.time < 7) {
+        hover(g, y, g.time + STEP);
+        if (g.countdown()?.now) seconds += STEP;
+      }
+      return seconds;
+    });
+    expect(open[0]).toBeGreaterThan(0.28);
+    expect(open[0]).toBeLessThan(0.4);
+    expect(open[1]).toBeGreaterThan(open[0] + 0.2);
+    expect(open[2]).toBeGreaterThan(open[1] + 0.2);
   });
 });
 

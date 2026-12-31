@@ -17,6 +17,9 @@ export interface Look {
   shirt?: string;
   /** the Mayor's chain of office */
   chain?: boolean;
+  /** for the family: how big, and what they wear */
+  size?: number;
+  trousers?: string;
   /** an umbrella held over his head, or lowered to his side */
   brolly?: 'up' | 'down';
 }
@@ -41,7 +44,7 @@ export function drawStroller(c: Ctx, x: number, y: number, time: number, hitFor:
   const hop = angry && hitFor < 0.35 ? Math.sin((hitFor / 0.35) * Math.PI) * 34 : 0;
   c.save();
   c.translate(x, y - hop);
-  c.scale(SCALE, SCALE);
+  c.scale(SCALE * (look.size ?? 1), SCALE * (look.size ?? 1));
 
   const shoe = (at: number, flip: number, lift: number) =>
     shape(c, `M${at - 16 * flip} ${-16 - lift}q${34 * flip}-4 ${42 * flip} 12q${2 * flip} 8 ${-6 * flip} 8H${at - 16 * flip}Z`, SHOE, 4, 2);
@@ -50,7 +53,7 @@ export function drawStroller(c: Ctx, x: number, y: number, time: number, hitFor:
 
   c.translate(0, -Math.abs(step) * 4);
   c.rotate(angry ? 0 : step * 0.03);
-  shape(c, 'M-46-84L-42-14H-14L-4-70L8-14H38L42-84Z', TROUSERS, 5);
+  shape(c, 'M-46-84L-42-14H-14L-4-70L8-14H38L42-84Z', look.trousers ?? TROUSERS, 5);
   shape(c, 'M-58-158Q-4-184 52-158Q66-116 46-76Q-2-60-50-76Q-70-116-58-158Z', shirt, 6);
   if (hat === 'hanky') line(c, 'M-30-164L-24-74M28-164L22-74', 8, RED);
 

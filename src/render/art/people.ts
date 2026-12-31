@@ -129,3 +129,91 @@ export function drawIceCreamLady(c: Ctx, x: number, y: number, time: number, hit
   c.restore();
   c.restore();
 }
+
+/** shared by the women: a face that is content, then appalled */
+function face(c: Ctx, y: number, shocked: boolean) {
+  shape(c, oval(0, y, 38), SKIN, 6);
+  shape(c, oval(-6, y + 8, 10), ROSE, 3, 2);
+  if (shocked) {
+    shape(c, oval(-17, y - 10, 10, 12), '#fff', 4, 0);
+    shape(c, oval(13, y - 10, 10, 12), '#fff', 4, 0);
+    flat(c, oval(-19, y - 10, 4), INK);
+    flat(c, oval(11, y - 10, 4), INK);
+    shape(c, oval(-4, y + 27, 9, 11), '#6d1f26', 4, 0);
+  } else {
+    line(c, `M-24 ${y - 8}q8-8 16 0M6 ${y - 8}q8-8 16 0`, 4);
+    line(c, `M-18 ${y + 23}q12 10 24 0`, 4);
+  }
+}
+
+export function drawMum(c: Ctx, x: number, y: number, hitFor: number | null, splatted: boolean) {
+  const shocked = hitFor !== null;
+  c.save();
+  c.translate(x, y - jolt(hitFor, 24));
+  c.scale(0.8, 0.8);
+  shape(c, 'M-34-16q34-4 42 12q2 8-6 8H-34ZM4-16q34-4 42 12q2 8-6 8H4Z', '#4a2c2c', 4, 2);
+  line(c, 'M-18-16V-60M20-16V-60', 14, SKIN);
+  shape(c, 'M-30-156Q0-168 30-156L54-52Q0-34-54-52Z', '#2f8f7a', 6);
+  line(c, 'M-40-108Q0-96 40-108', 9, YELLOW);
+  shape(c, shocked ? 'M-26-148Q-70-156-76-206L-58-212Q-52-176-20-170Z' : 'M-26-148Q-52-124-46-92L-30-96Q-34-118-16-130Z', SKIN, 5);
+  shape(c, shocked ? 'M26-148Q70-156 76-206L58-212Q52-176 20-170Z' : 'M26-148Q52-124 46-92L30-96Q34-118 16-130Z', SKIN, 5);
+  face(c, -198, shocked);
+  // a tight new perm
+  for (const [px, py] of [[-36, -214], [-28, -232], [-10, -242], [10, -242], [28, -232], [36, -214]])
+    shape(c, oval(px, py, 15), '#b4522f', 5);
+  if (shocked && splatted) splat(c, 2, -250, 0.9);
+  c.restore();
+}
+
+/** slow, stooped, and armed: the handbag goes after him */
+export function drawGranny(c: Ctx, x: number, y: number, time: number, hitFor: number | null) {
+  const cross = hitFor !== null;
+  const step = cross ? 0 : Math.sin(time * 4);
+  c.save();
+  c.translate(x, y - jolt(hitFor, 20));
+  c.scale(0.8, 0.8);
+  shape(c, `M-40 ${-16 - Math.max(0, step) * 8}q34-4 42 12q2 8-6 8H-40ZM0 ${-16 - Math.max(0, -step) * 8}q34-4 42 12q2 8-6 8H0Z`, '#2b2140', 4, 2);
+  line(c, 'M-22-16V-52M16-16V-52', 13, SKIN);
+  line(c, 'M-74 0V-96Q-74-112-58-108', 9, '#8a5a3c');
+  shape(c, 'M-34-140Q2-162 40-138Q64-96 52-44Q0-28-52-46Q-60-100-34-140Z', '#7c6a9a', 6);
+  line(c, 'M0-146V-40', 4);
+  shape(c, 'M-28-132Q-66-128-78-96L-62-86Q-50-108-20-108Z', '#7c6a9a', 5);
+  face(c, -180, cross);
+  shape(c, 'M-40-188Q-44-232 0-232Q44-232 40-188Q24-210 0-208Q-24-210-40-188Z', '#d9d5dd', 5);
+  shape(c, oval(20, -232, 17), '#d9d5dd', 5);
+  line(c, 'M-28-190h22M4-190h22M-6-190q5-5 10 0', 3);
+  if (cross) splat(c, -4, -226, 0.9);
+  // the handbag, swung overhead when roused
+  c.save();
+  c.translate(34, -120);
+  c.rotate(cross ? -2.1 + Math.sin(time * 16) * 0.6 : 0);
+  line(c, 'M0 0Q26 12 30 44', 12, '#7c6a9a');
+  line(c, 'M14 52q16-30 34 0', 6);
+  shape(c, 'M6 50H56L64 92H-2Z', '#b8433a', 5);
+  shape(c, oval(31, 58, 6), YELLOW, 3);
+  c.restore();
+  c.restore();
+}
+
+/** A parent behind a pram, which faces the way they walk. The hood takes the hit, never the baby. */
+export function drawPram(c: Ctx, x: number, y: number, time: number, hitFor: number | null, parent: () => void) {
+  parent();
+  const roll = hitFor === null ? time * 4 : 0;
+  c.save();
+  c.translate(x - 30, y);
+  c.scale(0.8, 0.8);
+  line(c, 'M36-96L66-118L80-116', 9);
+  shape(c, 'M-86-92H42Q40-36-20-36Q-80-36-86-92Z', '#2f4f7a', 6);
+  shape(c, 'M-20-94Q-18-160 44-154Q58-126 46-94Z', '#24406a', 6);
+  line(c, 'M-14-106L40-148M2-96L50-124', 4, '#8fb0d8');
+  shape(c, 'M-84-94Q-60-114-22-96Z', CREAM, 4);
+  for (const wheel of [-56, 20]) {
+    shape(c, oval(wheel, -20, 22), '#4a4458', 6);
+    shape(c, oval(wheel, -20, 6), CREAM, 3);
+    const dx = Math.round(Math.cos(roll) * 18);
+    const dy = Math.round(Math.sin(roll) * 18);
+    line(c, `M${wheel - dx} ${-20 - dy}L${wheel + dx} ${-20 + dy}`, 3, CREAM);
+  }
+  if (hitFor !== null) splat(c, 20, -152);
+  c.restore();
+}

@@ -7,8 +7,6 @@ import { Flight, FLIGHT, STEP } from './flight';
 export const RULES = {
   tank: 5,
   chipsFill: 2,
-  wobble: 0.6,
-  immune: 1.5,
   /** hits are this much wider than the target */
   generous: 1.3,
   /** no one is narrower than this, so there is about a third of a second to lift a leg */
@@ -29,11 +27,13 @@ export const RULES = {
   /** release heights at which a hit scores x2 and x3 */
   middle: 0.45,
   high: 0.68,
+  /** a higher release falls as more blobs, reaching this much further either side */
+  spread: [0, 0.042, 0.084],
+  /** for each extra person caught by the same splat */
+  extraBonus: 100,
   comboStep: 0.1,
   comboMax: 0.5,
   landing: 3.5,
-  buntingBottom: 0.68,
-  buntingHalf: 0.07,
   chipY: 0.25,
   roof: 0.34,
 };
@@ -56,6 +56,11 @@ export const TARGETS: Record<TargetKind, Target> = {
   sausage: { half: 0.022, height: 0.2, speed: 0, points: 150, says: 'Blimey!', food: { dx: -0.042, says: "That's my sausage!" } },
   umbrella: { half: 0.022, height: 0.2, speed: 0, points: 250, says: 'How very dare you!' },
   mayor: { half: 0.045, height: 0.25, speed: 0, points: 1000, says: 'Outrageous!' },
+  dad: { half: 0.022, height: 0.2, speed: 0, points: 100, says: 'Steady on!' },
+  mum: { half: 0.022, height: 0.19, speed: 0, points: 100, says: 'My perm!' },
+  kid: { half: 0.018, height: 0.13, speed: 0, points: 75, says: 'Eww!' },
+  pram: { half: 0.05, height: 0.18, speed: -0.015, points: 150, says: 'Not the pram!' },
+  granny: { half: 0.022, height: 0.18, speed: -0.012, points: 125, says: 'You little devil!' },
 };
 export const CONE = { dx: -0.038, half: 0.011, points: 300 };
 
@@ -68,7 +73,11 @@ const RANKS: [number, string][] = [
 ];
 
 const cry = (who: TargetKind) =>
-  who === 'sunbather' || who === 'mayor' ? 'hmph' : who === 'icecream' ? 'gasp' : 'oi';
+  who === 'sunbather' || who === 'mayor' || who === 'dad'
+    ? 'hmph'
+    : who === 'icecream' || who === 'mum' || who === 'kid' || who === 'pram'
+      ? 'gasp'
+      : 'oi';
 
 /** Whether the umbrella man due at `item.at` can be hit at time t. */
 export function brollyIsDown(item: Item, t: number) {
@@ -101,7 +110,15 @@ export interface Thing {
   beeped?: number;
 }
 
+/** 1 low, 2 middle, 3 high: it sets both the points and the size of the splat. */
+export const tier = (y: number) => (y >= RULES.high ? 3 : y >= RULES.middle ? 2 : 1);
+export const spreadAt = (y: number) => RULES.spread[tier(y) - 1];
+
 export interface Drop {
+  /** where it was let go */
+  from: number;
+  /** it has already met whatever umbrellas are up */
+  checked?: boolean;
   y: number;
   vy: number;
   /** when it will reach the ground */
@@ -111,20 +128,22 @@ export interface Drop {
 
 /** Something to be heard. `length` is how long a falling poo whistles. */
 export interface Noise {
-  name: 'flap' | 'drop' | 'splat' | 'oi' | 'hmph' | 'gasp' | 'bonk' | 'chips' | 'parp' | 'squawk' | 'tick' | 'now' | 'snatch';
+  name: 'flap' | 'drop' | 'splat' | 'oi' | 'hmph' | 'gasp' | 'chips' | 'parp' | 'squawk' | 'tick' | 'now' | 'snatch';
   length?: number;
   /** 3, 2, 1 for a warning beep */
   count?: number;
 }
 
-/** A splat, a caption over a person, a shout that stays with Geoff, or a puff of feathers. */
+/** A splat, a caption over a person, or a shout that stays with Geoff. */
 export interface Effect {
-  kind: 'splat' | 'caption' | 'shout' | 'feathers';
+  kind: 'splat' | 'caption' | 'shout';
   born: number;
   /** position in the town, so that it scrolls with it */
   world: number;
   y: number;
   text?: string;
+  /** how big the splat is, 1 to 3 */
+  size?: number;
   /** the kind of person it happened to */
   on?: TargetKind;
 }
@@ -141,16 +160,13 @@ export class Game {
   hits = 0;
   streak = 0;
   bestStreak = 0;
-  bonks = 0;
   steals = 0;
   /** what Geoff has just pinched, so that it can be seen in his beak */
   loot: { kind: TargetKind; at: number } | null = null;
   pooedAt = -Infinity;
   /** waiting to be played; whoever plays them empties it */
   noises: Noise[] = [];
-  wobbleUntil = 0;
-  immuneUntil = 0;
-  /** the player is out of sight: hold Geoff level and let nothing hit him */
+  /** the player is out of sight: hold Geoff level and let him take nothing */
   autopilot = false;
   /** seconds between the player moving and the game hearing of it; 0 for the keyboard */
   lag = 0;
@@ -181,10 +197,6 @@ export class Game {
     return RANKS.find(([min]) => this.score >= min)![1];
   }
 
-  get wobbling() {
-    return this.time < this.wobbleUntil;
-  }
-
   /** Screen x of something at this place in the town. */
   screenX(world: number, distance = this.distance) {
     return FLIGHT.x + world - distance;
@@ -200,7 +212,6 @@ export class Game {
   apply(e: InputEvent) {
     if (this.state !== 'flying') return;
     if (e.type === 'sink') return this.flight.apply(e);
-    if (this.wobbling) return;
     if (e.type === 'flap') {
       this.noises.push({ name: 'flap' });
       return this.flight.apply(e);
@@ -214,16 +225,16 @@ export class Game {
     this.pooedAt = this.time;
     this.noises.push({ name: 'drop', length: fallTime(this.flight.y) });
     const y = this.flight.y;
-    const multiplier = y >= RULES.high ? 3 : y >= RULES.middle ? 2 : 1;
-    this.drops.push({ y, vy: 0, landAt: this.time + fallTime(y), multiplier });
+    this.drops.push({ from: y, y, vy: 0, landAt: this.time + fallTime(y), multiplier: tier(y) });
   }
 
   /** Where the marker goes, and whether a poo dropped now would hit someone. */
   aim() {
     const lands = this.time + this.lag + fallTime(this.flight.y);
     const x = this.screenX(distanceAt(lands), this.distance);
-    const onTarget = this.tank > 0 && !!this.victim(FLIGHT.x, lands);
-    return { x, onTarget };
+    const spread = spreadAt(this.flight.y);
+    const onTarget = this.tank > 0 && this.victims(FLIGHT.x, lands, spread).length > 0;
+    return { x, onTarget, spread };
   }
 
   /** How close the moment to let go is, for the next person coming into range. */
@@ -234,7 +245,7 @@ export class Game {
     for (const thing of this.things) {
       const { item } = thing;
       if (thing.done || item.type !== 'target') continue;
-      const half = this.hitHalf(item.kind);
+      const half = this.hitHalf(item.kind) + spreadAt(this.flight.y);
       // how far past the landing spot they will be, and how fast that closes
       const ahead = this.itemX(item, land) - FLIGHT.x;
       const closing = FLIGHT.scroll + 0.001 * land - TARGETS[item.kind].speed;
@@ -288,76 +299,100 @@ export class Game {
       this.collide();
       this.warn();
     }
-    if (this.autopilot) this.immuneUntil = Math.max(this.immuneUntil, this.time + 0.5);
   }
 
   private effect(kind: Effect['kind'], world: number, y: number, text?: string, on?: TargetKind) {
     this.effects.push({ kind, born: this.time, world, y, text, on });
   }
 
-  /** The person a poo at screen x would hit, judged where they will be when it lands. */
-  private victim(x: number, landAt: number) {
-    for (const thing of this.things) {
+  /** Everyone a splat at screen x would catch, judged where they will be when it lands. */
+  private victims(x: number, landAt: number, spread: number) {
+    return this.things.flatMap((thing) => {
       const { item } = thing;
-      if (thing.done || item.type !== 'target' || sheltered(item, landAt)) continue;
+      if (thing.done || item.type !== 'target' || sheltered(item, landAt)) return [];
       const spec = TARGETS[item.kind];
       const at = this.itemX(item, landAt);
-      if (item.kind === 'icecream' && thing.robbedAt === undefined && Math.abs(x - (at + CONE.dx)) <= CONE.half * RULES.generous)
-        return { thing, spec, cone: true };
-      if (Math.abs(x - at) <= this.hitHalf(item.kind)) return { thing, spec, cone: false };
-    }
-    return null;
+      // the cornet is a small bonus target of its own
+      const cone =
+        item.kind === 'icecream' && thing.robbedAt === undefined && Math.abs(x - (at + CONE.dx)) <= CONE.half * RULES.generous;
+      return cone || Math.abs(x - at) <= this.hitHalf(item.kind) + spread
+        ? [{ thing, spec, kind: item.kind, cone }]
+        : [];
+    });
   }
 
   private fall(dt: number) {
     this.drops = this.drops.filter((drop) => {
       drop.vy -= FLIGHT.pooGravity * dt;
       drop.y += drop.vy * dt;
-      if (drop.y <= RULES.brollyTop && this.blocked()) return false;
-      const found = this.victim(FLIGHT.x, drop.landAt);
-      if (found && drop.y <= found.spec.height) {
-        found.thing.done = true;
-        found.thing.hitAt = this.time;
-        found.thing.cone = found.cone;
-        const who = (found.thing.item as { kind: TargetKind }).kind;
-        this.hits++;
-        this.streak++;
-        this.bestStreak = Math.max(this.bestStreak, this.streak);
-        const combo = 1 + Math.min(RULES.comboMax, RULES.comboStep * (this.streak - 1));
-        const base = found.cone ? CONE.points : found.spec.points;
-        const points = Math.round(base * drop.multiplier * combo);
-        this.score += points;
-        const world = this.distance;
-        this.noises.push({ name: 'splat' }, { name: cry(who) });
-        this.effect('splat', world, found.spec.height, undefined, who);
-        this.effect('caption', world, found.spec.height + 0.07, `${found.cone ? 'Not the flake!' : found.spec.says}  +${points}`, who);
-        if (found.thing.robbedAt !== undefined) this.bonus(world, found.spec.height);
+      const size = drop.multiplier;
+      const spread = RULES.spread[size - 1];
+      if (!drop.checked && drop.y <= RULES.brollyTop) {
+        drop.checked = true;
+        // what an umbrella takes, the rest of a shower can still get past
+        if (this.blocked(spread) && !this.victims(FLIGHT.x, drop.landAt, spread).length) return false;
+      }
+      const found = this.victims(FLIGHT.x, drop.landAt, spread);
+      if (found.length && drop.y <= Math.max(...found.map((f) => f.spec.height))) {
+        this.splatter(found, size);
         return false;
       }
       if (drop.y > FLIGHT.ground) return true;
       this.streak = 0;
-      this.effect('splat', this.distance, FLIGHT.ground);
+      this.effects.push({ kind: 'splat', born: this.time, world: this.distance, y: FLIGHT.ground, size });
       this.noises.push({ name: 'splat' });
       return false;
     });
   }
 
-  /** A poo arriving on an open umbrella. */
-  private blocked() {
-    const thing = this.things.find(
-      ({ item, done }) =>
-        !done && sheltered(item, this.time) && Math.abs(this.itemX(item) - FLIGHT.x) <= this.hitHalf('umbrella'),
-    );
-    if (!thing) return false;
-    thing.blockedAt = this.time;
-    this.streak = 0;
-    this.noises.push({ name: 'splat' }, { name: 'hmph' });
-    return true;
+  private splatter(found: ReturnType<Game['victims']>, multiplier: number) {
+    this.streak++;
+    this.bestStreak = Math.max(this.bestStreak, this.streak);
+    const combo = 1 + Math.min(RULES.comboMax, RULES.comboStep * (this.streak - 1));
+    this.noises.push({ name: 'splat' });
+    let top = 0;
+    for (const { thing, spec, kind, cone } of found) {
+      thing.done = true;
+      thing.hitAt = this.time;
+      thing.cone = cone;
+      this.hits++;
+      const points = Math.round((cone ? CONE.points : spec.points) * multiplier * combo);
+      this.score += points;
+      // where they stand, so that each person's points rise above their own head
+      const world = this.distance + this.itemX(thing.item) - FLIGHT.x;
+      this.noises.push({ name: cry(kind) });
+      this.effects.push({ kind: 'splat', born: this.time, world, y: spec.height, on: kind });
+      this.effect('caption', world, spec.height + 0.07, `${cone ? 'Not the flake!' : spec.says}  +${points}`, kind);
+      if (thing.robbedAt !== undefined) this.bonus(world, spec.height);
+      top = Math.max(top, spec.height);
+    }
+    if (found.length > 1) {
+      const extra = RULES.extraBonus * (found.length - 1);
+      this.score += extra;
+      this.effect('shout', this.distance, top + 0.24, `${found.length} at once! +${extra}`);
+    }
+  }
+
+  /** A poo arriving on open umbrellas. */
+  private blocked(spread: number) {
+    let any = false;
+    for (const thing of this.things) {
+      const { item, done } = thing;
+      if (done || !sheltered(item, this.time) || Math.abs(this.itemX(item) - FLIGHT.x) > this.hitHalf('umbrella') + spread)
+        continue;
+      thing.blockedAt = this.time;
+      any = true;
+    }
+    if (any) {
+      this.streak = 0;
+      this.noises.push({ name: 'splat' }, { name: 'hmph' });
+    }
+    return any;
   }
 
   private snatch(thing: Thing, kind: TargetKind) {
     const { food, height } = TARGETS[kind];
-    if (!food || thing.robbedAt !== undefined || this.wobbling || this.autopilot) return;
+    if (!food || thing.robbedAt !== undefined || this.autopilot) return;
     if (this.flight.y > RULES.snatchY) return;
     if (Math.abs(this.itemX(thing.item) + food.dx - FLIGHT.x) > RULES.snatchHalf) return;
     thing.robbedAt = this.time;
@@ -375,6 +410,7 @@ export class Game {
     this.effect('shout', world, height + 0.2, `Double trouble! +${RULES.bothBonus}`);
   }
 
+  /** chips in the air, and food in people's hands */
   private collide() {
     const y = this.flight.y;
     for (const thing of this.things) {
@@ -385,29 +421,11 @@ export class Game {
       }
       if (thing.done) continue;
       const dx = Math.abs(this.itemX(item) - FLIGHT.x);
-      if (item.type === 'chips') {
-        if (dx < 0.035 && Math.abs(y - RULES.chipY) < 0.075) {
-          thing.done = true;
-          this.tank = Math.min(RULES.tank, this.tank + RULES.chipsFill);
-          this.effect('shout', this.distance, y + 0.09, 'Chips!');
-          this.noises.push({ name: 'chips' });
-        }
-        continue;
-      }
-      // collision shapes are smaller than the drawings
-      const hit =
-        item.type === 'lamppost'
-          ? dx < 0.022 && y - 0.028 < item.top
-          : dx < RULES.buntingHalf && y + 0.028 > RULES.buntingBottom;
-      if (hit && this.time >= this.immuneUntil) {
-        this.bonks++;
-        this.streak = 0;
-        this.wobbleUntil = this.time + RULES.wobble;
-        this.immuneUntil = this.time + RULES.immune;
-        this.flight.vy = 0;
-        this.effect('feathers', this.distance, y);
-        this.effect('shout', this.distance, y + 0.09, 'BONK');
-        this.noises.push({ name: 'bonk' }, { name: 'squawk' });
+      if (dx < 0.035 && Math.abs(y - RULES.chipY) < 0.075) {
+        thing.done = true;
+        this.tank = Math.min(RULES.tank, this.tank + RULES.chipsFill);
+        this.effect('shout', this.distance, y + 0.09, 'Chips!');
+        this.noises.push({ name: 'chips' });
       }
     }
   }

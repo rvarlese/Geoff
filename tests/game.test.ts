@@ -59,27 +59,13 @@ describe('Game', () => {
     expect(g.tank).toBe(2);
   });
 
-  it('bonks on a lamppost once, takes control briefly and never ends the run', () => {
-    const g = new Game([{ type: 'lamppost', at: 3, top: 0.5 }]);
-    g.streak = 3;
-    while (g.bonks === 0) { g.flight.y = 0.3; g.flight.vy = 0; g.step(); }
-    g.apply({ type: 'flap', strength: 1 });
-    expect(g.flight.vy).toBe(0);
-    expect(g.streak).toBe(0);
-    hover(g, 0.3, 4);
-    expect(g.bonks).toBe(1);
-    expect(g.state).toBe('flying');
-  });
-
-  it('can be flown without a bonk, eating chips, and ends on the chip shop', () => {
+  it('can eat every bag of chips, and ends on the chip shop', () => {
     const g = new Game();
     let nextFlap = 0;
     while (g.state !== 'done') {
-      // aim for the next thing: over lampposts, low for chips, otherwise the middle
-      const next = g.things.find((t) => t.item.type !== 'target' && !t.done && g.itemX(t.item) > 0.2);
-      const item = next?.item;
-      const near = item && g.itemX(item) < 0.25 + 0.3;
-      const want = near && item.type === 'lamppost' ? item.top + 0.1 : near && item.type === 'chips' ? 0.24 : 0.5;
+      // low for chips, otherwise the middle
+      const next = g.things.find((t) => t.item.type === 'chips' && !t.done && g.itemX(t.item) > 0.2);
+      const want = next && g.itemX(next.item) < 0.55 ? 0.24 : 0.5;
       g.apply({ type: 'sink', on: g.flight.y > want + 0.08 });
       if (g.flight.y < want && g.time >= nextFlap) {
         g.apply({ type: 'flap', strength: 1 });
@@ -87,9 +73,25 @@ describe('Game', () => {
       }
       g.step();
     }
-    expect(g.bonks).toBe(0);
     expect(g.things.filter((t) => t.item.type === 'chips' && !t.done)).toEqual([]);
     expect(g.flight.y).toBeCloseTo(RULES.roof);
     expect(g.time).toBeLessThan(64);
+  });
+
+  it('catches one, two or three of a family depending on the height', () => {
+    const family: Item[] = (['dad', 'kid', 'mum'] as const).map((kind, i) => ({ type: 'target', at: 6 + (i - 1) * 0.3, kind }));
+    for (const [y, caught] of [[0.3, 1], [0.55, 2], [0.8, 3]]) {
+      const g = new Game(family);
+      // middle height reaches the child and one neighbour, so aim a touch early
+      bomb(g, caught === 2 ? 5.9 : 6, y);
+      expect(g.hits).toBe(caught);
+      expect(g.streak).toBe(1);
+    }
+  });
+
+  it('pays for each extra person in the same splat', () => {
+    const g = new Game([sunbather, { ...sunbather }]);
+    bomb(g, 5, 0.3);
+    expect(g.score).toBe(50 + 50 + RULES.extraBonus);
   });
 });
