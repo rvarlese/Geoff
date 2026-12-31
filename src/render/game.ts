@@ -1,11 +1,11 @@
 // The postcard, in motion (see art/still-frame.png).
 import { DURATION } from '../game/course';
 import { FLIGHT } from '../game/flight';
-import { RULES, TARGETS, brollyIsDown, tier, type Game } from '../game/game';
+import { RULES, TARGETS, brollyIsDown, distanceAt, tier, zoneHalf, type Game } from '../game/game';
 import { drawGeoff } from './art/geoff';
-import { YELLOW, bubble, line, oval, shape, words } from './art/paint';
+import { YELLOW, bubble, oval, shape, words } from './art/paint';
 import { drawGranny, drawIceCreamLady, drawMum, drawPram, drawSunbather } from './art/people';
-import { drawChips, drawDrop, drawMarker, drawPodium, drawPoo, drawSplat } from './art/props';
+import { drawChips, drawDrop, drawGlow, drawZone, drawPodium, drawPoo, drawSplat } from './art/props';
 import { drawSausage, drawStroller } from './art/stroller';
 import { H, W, drawChipShop, drawPaper, drawTown } from './art/town';
 
@@ -43,6 +43,15 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
   const shop = g.screenX(g.chipShop);
   if (shop < 1.3) drawChipShop(c, X(shop), Y(RULES.roof) + feet, ground);
 
+  // the splat zone lies under everyone's feet; a falling poo keeps the one it was given
+  const aim = g.state === 'flying' ? g.aim() : null;
+  const next = g.countdown();
+  if (aim) {
+    for (const drop of g.drops)
+      drawZone(c, X(g.screenX(distanceAt(drop.landAt))), X(zoneHalf(drop.from)), 'near', g.time);
+    drawZone(c, X(aim.x), X(aim.half), aim.inside.length ? 'now' : next ? 'near' : 'idle', g.time);
+  }
+
   // speech bubbles are drawn after Geoff, so that he never hides the words
   const bubbles: (() => void)[] = [];
   for (const thing of g.things) {
@@ -59,6 +68,7 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
       const time = g.time + item.at;
       const splat = hitAt !== undefined;
       const holds = robbedAt === undefined;
+      if (aim?.inside.includes(thing)) drawGlow(c, X(x), ground, true);
       if (item.kind === 'stroller') drawStroller(c, X(x), ground, time, hitFor);
       else if (item.kind === 'muncher') drawStroller(c, X(x), ground, time, hitFor, { splat, holds: holds ? 'chips' : null });
       else if (item.kind === 'sausage')
@@ -116,35 +126,25 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
     }
   }
 
-  // the warning: a ring that closes on the next person, then shouts
-  const next = g.countdown();
-  if (next && next.thing.item.type === 'target') {
-    const x = X(g.itemX(next.thing.item));
-    const y = ground - 100;
-    const r = next.now ? 118 + Math.sin(g.time * 24) * 8 : 118 + (next.eta / RULES.warn) * 110;
-    const colour = next.now ? '#ff5a46' : YELLOW;
-    c.save();
-    c.translate(x, y);
-    c.scale(r / 100, r / 100);
-    line(c, oval(0, 0, 100, 100), next.now ? 14 : 10);
-    line(c, oval(0, 0, 100, 100), next.now ? 8 : 5, colour);
-    c.restore();
-    words(c, next.now ? 'NOW!' : String(Math.ceil(next.eta / (RULES.warn / 3))), x, y - r - 14, next.now ? 72 : 56, colour);
-  }
-
   for (const e of g.effects) {
     const x = X(g.screenX(e.world));
     const age = g.time - e.born;
     // people wear their own; a miss from higher up leaves a wider mess
     if (e.kind === 'splat' && !e.on) {
-      const size = e.size ?? 1;
-      for (let i = 1 - size; i < size; i++) drawSplat(c, x + i * RULES.spread[1] * W * 1.3, Y(e.y) + (i % 2) * 10);
+      // spread across the zone that it missed with
+      const half = X(e.half ?? RULES.zoneLow);
+      const count = Math.max(1, Math.round(half / 50));
+      for (let i = 0; i < count; i++)
+        drawSplat(c, x + (count === 1 ? 0 : (i / (count - 1)) * 2 - 1) * Math.max(0, half - 40), Y(e.y) + (i % 2) * 10);
     }
   }
 
-  if (g.state === 'flying') {
-    const aim = g.aim();
-    drawMarker(c, X(aim.x), ground, aim.onTarget, g.time, X(aim.spread));
+  // the count, or the shout, over the zone
+  if (aim && g.tank > 0 && (aim.inside.length || next)) {
+    const now = aim.inside.length > 0;
+    const say = now ? 'NOW!' : String(Math.ceil(next!.eta / (RULES.warn / 3)));
+    // above the heads, so that the zone itself is never hidden
+    words(c, say, X(aim.x), ground - 265, now ? 80 : 60, now ? '#ff5a46' : YELLOW);
   }
   for (const drop of g.drops) {
     // one, three or five blobs, fanning out as they fall
@@ -153,7 +153,7 @@ export function drawGame(canvas: HTMLCanvasElement, g: Game, arms: number | null
     const blobs = size * 2 - 1;
     for (let i = 0; i < blobs; i++) {
       const side = blobs === 1 ? 0 : (i / (blobs - 1)) * 2 - 1;
-      drawPoo(c, X(FLIGHT.x + side * fan * RULES.spread[size - 1]), Y(drop.y + (i % 2) * 0.035));
+      drawPoo(c, X(FLIGHT.x + side * fan * zoneHalf(drop.from)), Y(drop.y + (i % 2) * 0.035));
     }
   }
 

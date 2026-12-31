@@ -28,18 +28,37 @@ export function drawSplat(c: Ctx, x: number, y: number) {
 }
 
 /**
- * Where it will land; red and throbbing when somebody is there.
- * @param reach extra half-width in pixels, as the splat grows with height
+ * The splat zone painted on the pavement: exactly where the poo will land.
+ * @param half half its width in pixels
  */
-export function drawMarker(c: Ctx, x: number, y: number, onTarget: boolean, time: number, reach: number) {
-  const k = onTarget ? 1.2 + Math.sin(time * 18) * 0.2 : 0.85;
-  const rx = Math.round(44 * k + reach);
-  const ry = Math.round(15 * k);
+export function drawZone(c: Ctx, x: number, half: number, state: 'idle' | 'near' | 'now', time: number) {
+  const colour = state === 'now' ? '#ff5a46' : state === 'near' ? YELLOW : CREAM;
   c.save();
-  c.translate(x, y);
-  line(c, oval(0, 0, rx, ry), 14);
-  line(c, oval(0, 0, rx, ry), 7, onTarget ? '#ff5a46' : CREAM);
-  if (onTarget) line(c, `M${-rx - 24} -6l16 5M${rx + 24} -6l-16 5M0 -36v12`, 6, CREAM);
+  c.beginPath();
+  c.rect(x - half, 816, half * 2, 64);
+  c.fillStyle = colour;
+  c.globalAlpha = state === 'now' ? 0.75 + Math.sin(time * 18) * 0.2 : state === 'near' ? 0.6 : 0.4;
+  c.fill();
+  c.globalAlpha = 1;
+  c.lineWidth = 9;
+  c.strokeStyle = INK;
+  c.stroke();
+  c.lineWidth = 5;
+  c.strokeStyle = colour;
+  c.stroke();
+  c.restore();
+}
+
+/** a glow behind somebody who is in the zone */
+export function drawGlow(c: Ctx, x: number, y: number, urgent: boolean) {
+  c.save();
+  c.translate(x, y - 105);
+  c.scale(0.7, 1);
+  const g = c.createRadialGradient(0, 0, 30, 0, 0, 160);
+  g.addColorStop(0, urgent ? 'rgba(255,90,70,.95)' : 'rgba(255,220,90,.95)');
+  g.addColorStop(1, urgent ? 'rgba(255,90,70,0)' : 'rgba(255,220,90,0)');
+  c.fillStyle = g;
+  c.fillRect(-160, -160, 320, 320);
   c.restore();
 }
 

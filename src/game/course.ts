@@ -36,7 +36,7 @@ const granny = (at: number): Item => ({ type: 'target', at, kind: 'granny' });
 // a child on their own, with an ice cream
 const kid = (at: number): Item => ({ type: 'target', at, kind: 'kid' });
 const family = (at: number): Item[] =>
-  (['dad', 'kid', 'mum'] as const).map((kind, i) => ({ type: 'target', at: at + (i - 1) * 0.3, kind }));
+  (['dad', 'kid', 'mum'] as const).map((kind, i) => ({ type: 'target', at: at + (i - 1) * 0.45, kind }));
 
 export const COURSE: Item[] = [
   // Harbour: open sky, easy still targets

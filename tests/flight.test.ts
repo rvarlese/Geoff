@@ -11,18 +11,19 @@ function fly(f: Flight, seconds: number, every: number) {
 }
 
 describe('Flight', () => {
-  it('holds height on one flap every 1.6 s', () => {
+  it('stays up on one flap every 3.5 s', () => {
     const f = new Flight();
-    fly(f, 8, 1.6);
-    expect(f.y).toBeCloseTo(0.55, 1);
+    fly(f, 14, 3.5);
+    expect(f.y).toBeGreaterThan(0.55);
+    expect(f.y).toBeLessThan(0.72);
   });
 
-  it('climbs about 0.5 H in 2.3 s on two flaps a second', () => {
+  it('climbs about 0.65 H in 2.3 s on two flaps a second', () => {
     const f = new Flight();
     f.y = 0.3;
     fly(f, 2.3, 0.5);
-    expect(f.y - 0.3).toBeGreaterThan(0.46);
-    expect(f.y - 0.3).toBeLessThan(0.54);
+    expect(f.y - 0.3).toBeGreaterThan(0.6);
+    expect(f.y - 0.3).toBeLessThan(0.7);
   });
 
   it('stays inside the flying range', () => {

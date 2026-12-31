@@ -7,10 +7,15 @@ import { Flight, FLIGHT, STEP } from './flight';
 export const RULES = {
   tank: 5,
   chipsFill: 2,
-  /** hits are this much wider than the target */
-  generous: 1.3,
-  /** no one is narrower than this, so there is about a third of a second to lift a leg */
-  minHalf: 0.042,
+  /**
+   * Half the width of the splat zone, from the lowest Geoff flies to `zoneFull`. Anyone whose body
+   * is touching the zone when the poo lands is hit, so what is drawn is the whole rule.
+   */
+  zoneLow: 0.03,
+  zoneHigh: 0.11,
+  zoneFull: 0.85,
+  /** how close the middle of the zone must be to the cornet for its bonus */
+  coneHalf: 0.016,
   /** a person's food is taken by passing this low, this close to their hand */
   snatchY: 0.28,
   snatchHalf: 0.035,
@@ -27,8 +32,6 @@ export const RULES = {
   /** release heights at which a hit scores x2 and x3 */
   middle: 0.45,
   high: 0.68,
-  /** a higher release falls as more blobs, reaching this much further either side */
-  spread: [0, 0.042, 0.084],
   /** for each extra person caught by the same splat */
   extraBonus: 100,
   comboStep: 0.1,
@@ -49,20 +52,20 @@ interface Target {
 }
 
 export const TARGETS: Record<TargetKind, Target> = {
-  stroller: { half: 0.022, height: 0.2, speed: -0.03, points: 100, says: 'Oi!' },
+  stroller: { half: 0.032, height: 0.2, speed: -0.03, points: 100, says: 'Oi!' },
   sunbather: { half: 0.055, height: 0.14, speed: 0, points: 50, says: 'Well, I never!' },
-  icecream: { half: 0.022, height: 0.2, speed: 0, points: 150, says: 'My best hat!', food: { dx: -0.038, says: 'My ice cream!' } },
-  muncher: { half: 0.022, height: 0.2, speed: -0.03, points: 100, says: 'Oi!', food: { dx: -0.042, says: 'Me chips!' } },
-  sausage: { half: 0.022, height: 0.2, speed: 0, points: 150, says: 'Blimey!', food: { dx: -0.042, says: "That's my sausage!" } },
-  umbrella: { half: 0.022, height: 0.2, speed: 0, points: 250, says: 'How very dare you!' },
+  icecream: { half: 0.03, height: 0.2, speed: 0, points: 150, says: 'My best hat!', food: { dx: -0.038, says: 'My ice cream!' } },
+  muncher: { half: 0.032, height: 0.2, speed: -0.03, points: 100, says: 'Oi!', food: { dx: -0.042, says: 'Me chips!' } },
+  sausage: { half: 0.032, height: 0.2, speed: 0, points: 150, says: 'Blimey!', food: { dx: -0.042, says: "That's my sausage!" } },
+  umbrella: { half: 0.032, height: 0.2, speed: 0, points: 250, says: 'How very dare you!' },
   mayor: { half: 0.045, height: 0.25, speed: 0, points: 1000, says: 'Outrageous!' },
-  dad: { half: 0.022, height: 0.2, speed: 0, points: 100, says: 'Steady on!' },
-  mum: { half: 0.022, height: 0.19, speed: 0, points: 100, says: 'My perm!' },
-  kid: { half: 0.018, height: 0.13, speed: 0, points: 75, says: 'Waaah!', food: { dx: -0.029, says: 'Waaah! My ice cream!' } },
-  pram: { half: 0.05, height: 0.18, speed: -0.015, points: 150, says: 'Not the pram!' },
-  granny: { half: 0.022, height: 0.18, speed: -0.012, points: 125, says: 'You little devil!' },
+  dad: { half: 0.032, height: 0.2, speed: 0, points: 100, says: 'Steady on!' },
+  mum: { half: 0.028, height: 0.19, speed: 0, points: 100, says: 'My perm!' },
+  kid: { half: 0.02, height: 0.13, speed: 0, points: 75, says: 'Waaah!', food: { dx: -0.029, says: 'Waaah! My ice cream!' } },
+  pram: { half: 0.06, height: 0.18, speed: -0.015, points: 150, says: 'Not the pram!' },
+  granny: { half: 0.03, height: 0.18, speed: -0.012, points: 125, says: 'You little devil!' },
 };
-export const CONE = { dx: -0.038, half: 0.011, points: 300 };
+export const CONE = { dx: -0.038, points: 300 };
 
 const RANKS: [number, string][] = [
   [7000, 'Scourge of the Seaside'],
@@ -114,9 +117,14 @@ export interface Thing {
   beeped?: number;
 }
 
-/** 1 low, 2 middle, 3 high: it sets both the points and the size of the splat. */
+/** 1 low, 2 middle, 3 high: the points multiplier, and how many blobs fall. */
 export const tier = (y: number) => (y >= RULES.high ? 3 : y >= RULES.middle ? 2 : 1);
-export const spreadAt = (y: number) => RULES.spread[tier(y) - 1];
+
+/** Half the width of the splat zone for a poo let go at this height. It widens smoothly. */
+export function zoneHalf(y: number) {
+  const up = Math.min(1, Math.max(0, (y - FLIGHT.floor) / (RULES.zoneFull - FLIGHT.floor)));
+  return RULES.zoneLow + (RULES.zoneHigh - RULES.zoneLow) * up;
+}
 
 export interface Drop {
   /** where it was let go */
@@ -146,8 +154,8 @@ export interface Effect {
   world: number;
   y: number;
   text?: string;
-  /** how big the splat is, 1 to 3 */
-  size?: number;
+  /** for a miss, half the width of the zone it covered */
+  half?: number;
   /** the kind of person it happened to */
   on?: TargetKind;
 }
@@ -233,13 +241,19 @@ export class Game {
     this.drops.push({ from: y, y, vy: 0, landAt: this.time + fallTime(y), multiplier: tier(y) });
   }
 
-  /** Where the marker goes, and whether a poo dropped now would hit someone. */
+  /** The zone on the pavement: where a poo dropped now would land, and who would be caught. */
   aim() {
     const lands = this.time + this.lag + fallTime(this.flight.y);
     const x = this.screenX(distanceAt(lands), this.distance);
-    const spread = spreadAt(this.flight.y);
-    const onTarget = this.tank > 0 && this.victims(FLIGHT.x, lands, spread).length > 0;
-    return { x, onTarget, spread };
+    const half = zoneHalf(this.flight.y);
+    const covered = this.covered();
+    const inside = this.tank > 0 ? this.victims(FLIGHT.x, lands, half).map((v) => v.thing).filter((t) => !covered.has(t)) : [];
+    return { x, half, inside };
+  }
+
+  /** those a falling poo is already going to catch, who need no more shouting about */
+  private covered() {
+    return new Set(this.drops.flatMap((d) => this.victims(FLIGHT.x, d.landAt, zoneHalf(d.from)).map((v) => v.thing)));
   }
 
   /** How close the moment to let go is, for the next person coming into range. */
@@ -247,10 +261,11 @@ export class Game {
     if (this.state !== 'flying' || this.tank === 0 || this.autopilot) return null;
     const land = this.time + this.lag + fallTime(this.flight.y);
     let next: { thing: Thing; eta: number; now: boolean } | null = null;
+    const covered = this.covered();
     for (const thing of this.things) {
       const { item } = thing;
-      if (thing.done || item.type !== 'target') continue;
-      const half = this.hitHalf(item.kind) + spreadAt(this.flight.y);
+      if (thing.done || item.type !== 'target' || covered.has(thing)) continue;
+      const half = this.reach(item.kind, zoneHalf(this.flight.y));
       // how far past the landing spot they will be, and how fast that closes
       const ahead = this.itemX(item, land) - FLIGHT.x;
       const closing = FLIGHT.scroll + 0.001 * land - TARGETS[item.kind].speed;
@@ -261,8 +276,9 @@ export class Game {
     return next;
   }
 
-  private hitHalf(kind: TargetKind) {
-    return Math.max(RULES.minHalf, TARGETS[kind].half * RULES.generous);
+  /** how far from the middle of the zone this person can stand and still be touching it */
+  private reach(kind: TargetKind, zone: number) {
+    return zone + TARGETS[kind].half;
   }
 
   private warn() {
@@ -329,16 +345,15 @@ export class Game {
   }
 
   /** Everyone a splat at screen x would catch, judged where they will be when it lands. */
-  private victims(x: number, landAt: number, spread: number) {
+  private victims(x: number, landAt: number, zone: number) {
     return this.things.flatMap((thing) => {
       const { item } = thing;
       if (thing.done || item.type !== 'target' || sheltered(item, landAt)) return [];
       const spec = TARGETS[item.kind];
       const at = this.itemX(item, landAt);
       // the cornet is a small bonus target of its own
-      const cone =
-        item.kind === 'icecream' && thing.robbedAt === undefined && Math.abs(x - (at + CONE.dx)) <= CONE.half * RULES.generous;
-      return cone || Math.abs(x - at) <= this.hitHalf(item.kind) + spread
+      const cone = item.kind === 'icecream' && thing.robbedAt === undefined && Math.abs(x - (at + CONE.dx)) <= RULES.coneHalf;
+      return cone || Math.abs(x - at) <= this.reach(item.kind, zone)
         ? [{ thing, spec, kind: item.kind, cone }]
         : [];
     });
@@ -348,21 +363,20 @@ export class Game {
     this.drops = this.drops.filter((drop) => {
       drop.vy -= FLIGHT.pooGravity * dt;
       drop.y += drop.vy * dt;
-      const size = drop.multiplier;
-      const spread = RULES.spread[size - 1];
+      const half = zoneHalf(drop.from);
       if (!drop.checked && drop.y <= RULES.brollyTop) {
         drop.checked = true;
         // what an umbrella takes, the rest of a shower can still get past
-        if (this.blocked(spread) && !this.victims(FLIGHT.x, drop.landAt, spread).length) return false;
+        if (this.blocked(half) && !this.victims(FLIGHT.x, drop.landAt, half).length) return false;
       }
-      const found = this.victims(FLIGHT.x, drop.landAt, spread);
+      const found = this.victims(FLIGHT.x, drop.landAt, half);
       if (found.length && drop.y <= Math.max(...found.map((f) => f.spec.height))) {
-        this.splatter(found, size);
+        this.splatter(found, drop.multiplier);
         return false;
       }
       if (drop.y > FLIGHT.ground) return true;
       this.streak = 0;
-      this.effects.push({ kind: 'splat', born: this.time, world: this.distance, y: FLIGHT.ground, size });
+      this.effects.push({ kind: 'splat', born: this.time, world: this.distance, y: FLIGHT.ground, half });
       this.noises.push({ name: 'splat' });
       return false;
     });
@@ -397,11 +411,11 @@ export class Game {
   }
 
   /** A poo arriving on open umbrellas. */
-  private blocked(spread: number) {
+  private blocked(zone: number) {
     let any = false;
     for (const thing of this.things) {
       const { item, done } = thing;
-      if (done || !sheltered(item, this.time) || Math.abs(this.itemX(item) - FLIGHT.x) > this.hitHalf('umbrella') + spread)
+      if (done || !sheltered(item, this.time) || Math.abs(this.itemX(item) - FLIGHT.x) > this.reach('umbrella', zone))
         continue;
       thing.blockedAt = this.time;
       any = true;

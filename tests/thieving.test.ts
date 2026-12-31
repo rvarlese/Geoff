@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../src/game/course';
 import { Flight, STEP } from '../src/game/flight';
-import { fallTime, Game, RULES } from '../src/game/game';
+import { fallTime, Game, RULES, TARGETS, zoneHalf } from '../src/game/game';
 
 const sausage: Item = { type: 'target', at: 5, kind: 'sausage' };
 const hover = (g: Game, y: number, until: number) => {
@@ -49,7 +49,7 @@ describe('the countdown', () => {
     }
   });
 
-  it('gives a third of a second from low down, and longer for the wider splats higher up', () => {
+  it('gives half a second from low down, and longer for the wider zone higher up', () => {
     const open = [0.3, 0.55, 0.8].map((y) => {
       const g = new Game([{ type: 'target', at: 6, kind: 'stroller' }]);
       let seconds = 0;
@@ -59,10 +59,29 @@ describe('the countdown', () => {
       }
       return seconds;
     });
-    expect(open[0]).toBeGreaterThan(0.28);
-    expect(open[0]).toBeLessThan(0.4);
-    expect(open[1]).toBeGreaterThan(open[0] + 0.2);
-    expect(open[2]).toBeGreaterThan(open[1] + 0.2);
+    expect(open[0]).toBeGreaterThan(0.45);
+    expect(open[0]).toBeLessThan(0.65);
+    expect(open[1]).toBeGreaterThan(open[0] + 0.15);
+    expect(open[2]).toBeGreaterThan(open[1] + 0.15);
+  });
+});
+
+describe('the splat zone', () => {
+  it('hits exactly those whose bodies are touching it', () => {
+    for (const [y, gap] of [[0.3, 0], [0.8, 0]]) {
+      const half = zoneHalf(y) + TARGETS.stroller.half + gap;
+      for (const [offset, hit] of [[half - 0.004, 1], [half + 0.004, 0]]) {
+        const g = new Game([{ type: 'target', at: 6, kind: 'sausage' }]);
+        // a man who stands still, this far from where the middle of the zone will land
+        const lands = g.itemX.bind(g);
+        g.itemX = () => 0.25 + offset;
+        hover(g, y, 1);
+        g.apply({ type: 'poo' });
+        hover(g, y, 3);
+        g.itemX = lands;
+        expect(g.hits).toBe(hit);
+      }
+    }
   });
 });
 

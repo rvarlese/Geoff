@@ -1,10 +1,10 @@
 // What is drawn around the run: the pre-flight check, the pause card and the small camera view.
 import { PREFLIGHT, type Session } from '../session';
 import { FLIGHT } from '../game/flight';
-import { fallTime, RULES, tier } from '../game/game';
+import { fallTime, RULES, tier, zoneHalf } from '../game/game';
 import { words } from './art/paint';
 import { drawMum } from './art/people';
-import { drawChips, drawPoo } from './art/props';
+import { drawChips, drawPoo, drawZone } from './art/props';
 import { drawPaper, drawTown } from './art/town';
 import { drawGeoff } from './art/geoff';
 import { drawStroller } from './art/stroller';
@@ -113,6 +113,7 @@ function practise(c: CanvasRenderingContext2D, s: Session, gx: number, Y: (y: nu
   const since = landed ? s.dropped! - fallTime(s.from - 0.15) : 0;
   const size = tier(s.from);
   const hitFor = (offset: number) => (landed && Math.abs(offset) <= (size - 1) * 100 ? since : null);
+  drawZone(c, gx, zoneHalf(s.dropped === null ? s.y : s.from) * W, s.dropped === null ? 'idle' : 'now', s.phaseTime);
   if (high) {
     const look = { splat: true, hat: 'cap' as const };
     drawStroller(c, gx - 110, ground, s.phaseTime, hitFor(-110), { ...look, shirt: '#d98a6a', trousers: '#4a5a8a' });
@@ -125,7 +126,7 @@ function practise(c: CanvasRenderingContext2D, s: Session, gx: number, Y: (y: nu
     const blobs = size * 2 - 1;
     for (let i = 0; i < blobs; i++) {
       const side = blobs === 1 ? 0 : (i / (blobs - 1)) * 2 - 1;
-      drawPoo(c, gx + side * fan * RULES.spread[size - 1] * W, Y(s.dropY + (i % 2) * 0.035));
+      drawPoo(c, gx + side * fan * zoneHalf(s.from) * W, Y(s.dropY + (i % 2) * 0.035));
     }
   }
   drawGeoff(c, gx, Y(s.y), { wing, tank: 5, cocked: s.dropped !== null && s.dropped < 0.45 });

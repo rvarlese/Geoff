@@ -79,11 +79,11 @@ describe('Game', () => {
   });
 
   it('catches one, two or three of a family depending on the height', () => {
-    const family: Item[] = (['dad', 'kid', 'mum'] as const).map((kind, i) => ({ type: 'target', at: 6 + (i - 1) * 0.3, kind }));
+    const family: Item[] = (['dad', 'kid', 'mum'] as const).map((kind, i) => ({ type: 'target', at: 6 + (i - 1) * 0.45, kind }));
     for (const [y, caught] of [[0.3, 1], [0.55, 2], [0.8, 3]]) {
       const g = new Game(family);
       // middle height reaches the child and one neighbour, so aim a touch early
-      bomb(g, caught === 2 ? 5.9 : 6, y);
+      bomb(g, caught === 2 ? 5.75 : 6, y);
       expect(g.hits).toBe(caught);
       expect(g.streak).toBe(1);
     }
